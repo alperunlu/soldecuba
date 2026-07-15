@@ -6,17 +6,12 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#101E27"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.alu.soldecuba",
       "infoPlist": {
-        "UIRequiredDeviceCapabilities": ["armv7"],
-        "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
+        "ITSAppUsesNonExemptEncryption": false,
+        "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
         "UISupportedInterfaceOrientations~ipad": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
       }
     },
@@ -32,11 +27,21 @@
       "bundler": "metro"
     },
     "assetBundlePatterns": ["**/assets/*"],
-    "plugins": [],
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#101E27",
+          "image": "./assets/splash.png",
+          "imageWidth": 160
+        }
+      ]
+    ],
     "extra": {
       "eas": {
         "projectId": "c4557578-7c60-4f87-8970-8d01e35c775b"
       }
-    }
+    },
+    "owner": "alperunlu"
   }
 }
