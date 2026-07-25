@@ -223,6 +223,23 @@ const DEFS={
 };
 const NAMES=['La Habana','Viñales','Trinidad','Cienfuegos','Santiago','Varadero','Baracoa','Camagüey','Holguín','Matanzas','Remedios','Gibara'];
 
+/* ---------- chapters ---------- */
+const CHAPTERS=[
+  {name:'Puerto Vista', flavor:'A small coastal town, dark and diesel-choked. A gentle start to prove clean energy works.',
+   startPeso:500, startVillages:3, startDiesels:2, targetHappy:90, targetGreen:.95, maxDiesels:0,
+   eventMods:{stormMul:1, demandMul:1}},
+  {name:'Bahía Verde', flavor:'A busier bay with more mouths to feed. Demand is rising and the storms come sooner.',
+   startPeso:450, startVillages:4, startDiesels:3, targetHappy:92, targetGreen:.96, maxDiesels:0,
+   eventMods:{stormMul:.85, demandMul:1.15}},
+  {name:'Sierra Alta', flavor:'High in the hills, the wind is fierce and so are the hurricanes. Build wisely.',
+   startPeso:400, startVillages:4, startDiesels:3, targetHappy:94, targetGreen:.97, maxDiesels:0,
+   eventMods:{stormMul:.7, demandMul:1.25}},
+  {name:'Habana Libre', flavor:'The capital. Every soul on the island is watching — light it up for good.',
+   startPeso:350, startVillages:5, startDiesels:4, targetHappy:96, targetGreen:.98, maxDiesels:0,
+   eventMods:{stormMul:.55, demandMul:1.4}},
+];
+const curMods=()=>(CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1]).eventMods;
+
 /* ---------- game state ---------- */
 const G={
   peso:500, hour:6, day:1, speed:1,
@@ -234,7 +251,27 @@ const G={
   dayGreen:{g:0,t:0},
   tool:'solar', won:false, started:false,
   nameI:0, blackout:0,
+  chapter:0, chapterUnlocked:0, mode:'campaign',
+  endlessScore:0, endlessBest:0,
 };
+
+function loadProgress(){
+  try{
+    const raw=localStorage.getItem('soldecuba.progress');
+    if(!raw) return;
+    const p=JSON.parse(raw);
+    G.chapterUnlocked=clamp(p.chapterUnlocked|0,0,CHAPTERS.length-1);
+    G.chapter=G.chapterUnlocked;
+    G.endlessBest=p.endlessBest|0;
+  }catch(e){}
+}
+function saveProgress(){
+  try{
+    localStorage.setItem('soldecuba.progress', JSON.stringify({
+      chapterUnlocked:G.chapterUnlocked, endlessBest:G.endlessBest,
+    }));
+  }catch(e){}
+}
 
 function spawnVillage(){
   // far apart, on flat ground
@@ -279,11 +316,12 @@ function newGame(){
     for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=map[y][x].t;if(t==='grass'||t==='cane'||t==='sand')ok++;}
     if(ok>=60) break;
   }
-  G.peso=500;G.hour=6;G.day=1;G.happy=50;G.pollution=0;G.battery=0;
+  const ch=CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1];
+  G.peso=ch.startPeso;G.hour=6;G.day=1;G.happy=50;G.pollution=0;G.battery=0;
   G.villages=[];G.diesels=[];G.builds=[];G.nameI=0;G.won=false;G.blackout=0;
-  G.dayGreen={g:0,t:0};G.greenDay=0;G.storm=0;G.stormNext=rnd(90,150);
-  for(let i=0;i<3;i++) spawnVillage();
-  for(let i=0;i<2;i++) spawnDiesel();
+  G.dayGreen={g:0,t:0};G.greenDay=0;G.storm=0;G.stormNext=rnd(90,150)*curMods().stormMul;
+  for(let i=0;i<ch.startVillages;i++) spawnVillage();
+  for(let i=0;i<ch.startDiesels;i++) spawnDiesel();
   centerCam();
 }
 
@@ -389,7 +427,7 @@ function tickHour(dt){
 
   // hurricane
   G.stormNext-=dt;
-  if(G.stormNext<=0&&G.storm<=0){ G.storm=rnd(4,7); G.stormNext=rnd(110,190);
+  if(G.stormNext<=0&&G.storm<=0){ G.storm=rnd(4,7); G.stormNext=rnd(110,190)*curMods().stormMul;
     toast('⚠️ HURRICANE INCOMING — turbines stopped!','#E8503A','#3a0f0f'); beep(90,.3); }
   if(G.storm>0){ G.storm-=dt; G.wind=1.6; if(G.storm<=0) toast('Storm cleared ☀️','#7FD1C1'); }
 
@@ -407,7 +445,7 @@ function tickHour(dt){
   // demand
   let pop=0; for(const v of G.villages) pop+=v.pop;
   const nightMul=(G.hour<6||G.hour>19)?1.18:1;
-  const dem=pop*.42*nightMul + (G.storm>0?pop*.05:0);
+  const dem=pop*.42*nightMul*curMods().demandMul + (G.storm>0?pop*.05:0);
   G.prod=prod; G.dem=dem;
 
   const cap=G.builds.filter(b=>b.k==='batt').length*DEFS.batt.cap;
@@ -469,9 +507,18 @@ function endOfDay(){
   if(G.day%3===0 && G.diesels.length){
     toast('Diesel fuel bill paid 💸','#E8503A');
   }
-  // victory
-  if(!G.won && G.happy>=90 && G.greenDay>=.95 && G.diesels.length===0){
-    G.won=true; win();
+  // victory / endless scoring
+  if(G.mode==='campaign'){
+    const ch=CHAPTERS[G.chapter];
+    if(!G.won && G.happy>=ch.targetHappy && G.greenDay>=ch.targetGreen && G.diesels.length<=ch.maxDiesels){
+      G.won=true; chapterComplete();
+    }
+  }else if(G.mode==='endless'){
+    if(G.happy>=90 && G.greenDay>=.95) G.endlessScore++; else G.endlessScore=0;
+    if(G.endlessScore>G.endlessBest){
+      G.endlessBest=G.endlessScore; saveProgress();
+      toast('🏆 New record: '+G.endlessBest+' days!','#FFC847');
+    }
   }
   G.dayGreen={g:0,t:0};
 }
@@ -886,10 +933,13 @@ addEventListener('keydown',e=>{
 
 /* ---------- screens ---------- */
 function intro(){
+  const endless=G.mode==='endless';
+  const ch=CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1];
   $('sheet').innerHTML=\`
     <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
     <h1>SOL DE<br><em>CUBA</em></h1>
-    <p>The island is in the dark. Noisy diesel plants burn pesos and cover the sky with soot.
+    <p style="opacity:.65;margin-top:-6px">\${endless?'Endless Mode':'Chapter '+(G.chapter+1)+': '+ch.name}</p>
+    <p>\${endless?'Every chapter is lit. Keep the island shining as long as you can — chase your best streak.':ch.flavor}
     You are the new energy minister: harness <b>sun and wind</b>, light up the people and make them happy.</p>
     <ul>
       <li>Place <b>panels</b> on sand and hills — no shade, plenty of sun.</li>
@@ -898,17 +948,19 @@ function intro(){
       <li>Fail to meet demand and the lights go out, people get upset.</li>
       <li>Once green energy is enough, <b>tear down the diesels</b> — that's the real fiesta.</li>
     </ul>
-    <p style="color:var(--mint)"><b>Goal:</b> Happiness 90% · Green 95% · Zero diesel</p>
-    <button class="go" id="btnGo">Light Up the Island</button>\`;
+    <p style="color:var(--mint)"><b>Goal:</b> \${endless?'No target — survive and beat your record ('+G.endlessBest+' days).':'Happiness '+ch.targetHappy+'% · Green '+Math.round(ch.targetGreen*100)+'% · Diesel ≤ '+ch.maxDiesels}</p>
+    <button class="go" id="btnGo">\${endless?'Keep Shining':'Light Up '+ch.name}</button>\`;
   $('modal').classList.remove('hide');
   $('btnGo').onclick=()=>{ $('modal').classList.add('hide'); G.started=true; beep(660,.1,'sine'); setTimeout(()=>beep(880,.12,'sine'),90); };
 }
-function win(){
+function chapterComplete(){
   let pop=0;for(const v of G.villages)pop+=v.pop;
+  const ch=CHAPTERS[G.chapter];
+  const isLast=G.chapter>=CHAPTERS.length-1;
   $('sheet').innerHTML=\`
     <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
     <h1>¡VIVA LA<br><em>ENERGÍA!</em></h1>
-    <p>The island is now fully lit by renewable energy. Turbines are spinning, panels are shining,
+    <p>\${ch.name} is now fully lit by renewable energy. Turbines are spinning, panels are shining,
     and there's music in the squares. The last diesel stack has fallen silent.</p>
     <ul>
       <li>Day: <b>\${G.day}</b></li>
@@ -916,11 +968,32 @@ function win(){
       <li>Happiness: <b>\${Math.round(G.happy)}%</b> · Green: <b>\${Math.round(G.greenDay*100)}%</b></li>
       <li>Treasury: <b>\${fmt(G.peso)} ₱</b></li>
     </ul>
-    <button class="go" id="btnGo">Keep Playing</button>\`;
+    <button class="go" id="btnGo">\${isLast?'See Results':'Next Chapter'}</button>\`;
   $('modal').classList.remove('hide');
-  $('btnGo').onclick=()=>$('modal').classList.add('hide');
+  $('btnGo').onclick=()=>{
+    $('modal').classList.add('hide');
+    if(isLast){ campaignComplete(); }
+    else{
+      G.chapter++; G.chapterUnlocked=Math.max(G.chapterUnlocked,G.chapter); saveProgress();
+      newGame(); intro();
+    }
+  };
   for(const v of G.villages) burst(at(v.x,v.y),pick(['🎉','🎵','💃','⚡','🕺']),8);
   [660,880,990,1320].forEach((f,i)=>setTimeout(()=>beep(f,.18,'sine'),i*140));
+}
+function campaignComplete(){
+  $('sheet').innerHTML=\`
+    <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
+    <h1>CAMPAIGN<br><em>COMPLETE</em></h1>
+    <p>Every corner of Cuba now runs on sun and wind. Puerto Vista to Habana Libre — the whole island is shining.</p>
+    <p style="color:var(--mint)"><b>Endless Mode</b> is unlocked. Keep the lights on as long as you can and chase your best streak.</p>
+    <button class="go" id="btnGo">Enter Endless Mode</button>\`;
+  $('modal').classList.remove('hide');
+  $('btnGo').onclick=()=>{
+    $('modal').classList.add('hide');
+    G.mode='endless'; G.endlessScore=0;
+    newGame(); intro();
+  };
 }
 
 /* ---------- loop ---------- */
@@ -938,7 +1011,7 @@ function resize(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
 }
 addEventListener('resize',()=>{const s=cam.s;resize();});
-resize(); newGame(); buildDock(); intro();
+resize(); loadProgress(); newGame(); buildDock(); intro();
 requestAnimationFrame(loop);
 })();
 </script>

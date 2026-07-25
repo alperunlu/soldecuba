@@ -12,7 +12,7 @@ export default function App() {
     <SafeAreaView style={styles.root}>
       <StatusBar style="light" />
       <WebView
-        source={{ html: gameHtml, baseUrl: 'about:blank' }}
+        source={{ html: gameHtml, baseUrl: 'https://soldecuba.app/' }}
         style={styles.webview}
         originWhitelist={['*']}
         javaScriptEnabled
