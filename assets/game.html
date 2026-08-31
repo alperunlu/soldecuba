@@ -34,12 +34,17 @@ canvas{display:block;position:fixed;inset:0;}
 #top{margin:8px 8px 0;background:linear-gradient(180deg,#16293580,#162935e0);
   border:2px solid var(--line);border-radius:10px;backdrop-filter:blur(6px);
   padding:7px 8px;pointer-events:auto;}
-#stats{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch;}
-.stat{flex:1 1 62px;min-width:62px;background:#0b161ec7;border-radius:7px;padding:5px 7px;
+/* Nothing here may wrap: once the day hit two digits the clock used to wrap
+   inside its own cell and stretch the whole row, flipping back and forth every
+   in-game hour as the digit widths changed. */
+#stats{display:flex;gap:4px;flex-wrap:nowrap;align-items:stretch;}
+.stat{flex:1 1 0;min-width:0;overflow:hidden;background:#0b161ec7;border-radius:7px;padding:5px 5px;
   border-left:3px solid var(--v,var(--sun));}
-.stat .k{font-size:8.5px;text-transform:uppercase;letter-spacing:.12em;opacity:.62;font-weight:700;}
-.stat .n{font-size:15px;line-height:1.15;margin-top:1px;}
-.stat .n small{font-size:9px;opacity:.55;font-weight:600;}
+.stat:nth-child(1){flex-grow:1.2}   /* Peso and Day carry two values each, */
+.stat:nth-child(5){flex-grow:1.25}  /* so give them a little more room */
+.stat .k{font-size:8px;text-transform:uppercase;letter-spacing:.08em;opacity:.62;font-weight:700;}
+.stat .n{font-size:13px;line-height:1.15;margin-top:1px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.stat .n small{font-size:7.5px;opacity:.55;font-weight:600;}
 
 #bars{display:flex;gap:6px;margin-top:6px;align-items:flex-end;}
 .gauge{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0;}
@@ -144,6 +149,10 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const ri=(a,b)=>Math.floor(rnd(a,b+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const fmt=n=>Math.round(n).toLocaleString('en-US');
+// Compact form for the two HUD counters that can run into six digits.
+const fmtShort=n=> n<10000 ? fmt(n)
+  : n<1e6 ? (n/1000).toFixed(n<1e5?1:0)+'k'
+  : (n/1e6).toFixed(1)+'M';
 
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 let DPR=1,W=0,H=0;
@@ -860,11 +869,11 @@ function setBar(bar,txt,v,label){
   $(txt).textContent=label;
 }
 function hud(){
-  $('sPeso').textContent=fmt(G.peso);
+  $('sPeso').textContent=fmtShort(G.peso);
   $('sProd').innerHTML=Math.round(G.prod)+'<small> MW</small>';
   $('sDem').innerHTML=Math.round(G.dem)+'<small> MW</small>';
   let pop=0;for(const v of G.villages)pop+=v.pop;
-  $('sPop').textContent=fmt(pop);
+  $('sPop').textContent=fmtShort(pop);
   const hh=Math.floor(G.hour), mm=Math.floor((G.hour%1)*60);
   $('sDay').innerHTML=G.day+'<small> '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+'</small>';
   setBar('bHap','tHap',G.happy,'HAPPINESS '+Math.round(G.happy)+'%');
@@ -1033,7 +1042,14 @@ function resize(){
   cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
   ctx.setTransform(DPR,0,0,DPR,0,0);
 }
-addEventListener('resize',()=>{ resize(); centerCam(); });
+addEventListener('resize',()=>{
+  // Keep the player's zoom and whatever they were looking at. A mobile browser
+  // hiding or showing its URL bar fires resize mid-drag, and re-framing here
+  // would silently wipe out their zoom and position.
+  const a=(W/2-cam.x)/cam.s, b=(H/2-cam.y)/cam.s;
+  resize();
+  cam.x=W/2-a*cam.s; cam.y=H/2-b*cam.s;
+});
 resize(); loadProgress(); newGame(); buildDock(); centerCam(); intro();
 requestAnimationFrame(loop);
 })();
