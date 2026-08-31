@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>SOL DE CUBA — Light Up Cuba</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --ink:#101E27;
@@ -18,14 +15,17 @@
   --sand:#F2E3C2;
   --mint:#7FD1C1;
   --line:rgba(255,255,255,.14);
+  /* Ships with the OS: no network request, works offline, no privacy disclosure.
+     Display weight comes from 900 (SF Pro Black on iOS), not a second family. */
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);
-  font-family:'Archivo',system-ui,-apple-system,sans-serif;color:var(--sand);
+  font-family:var(--font);color:var(--sand);
   user-select:none;-webkit-user-select:none;touch-action:none;}
 canvas{display:block;position:fixed;inset:0;}
 
-.disp{font-family:'Archivo Black','Archivo',system-ui,sans-serif;letter-spacing:.02em;}
+.disp{font-family:var(--font);font-weight:900;letter-spacing:.01em;}
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;
@@ -41,12 +41,12 @@ canvas{display:block;position:fixed;inset:0;}
 .stat .n{font-size:15px;line-height:1.15;margin-top:1px;}
 .stat .n small{font-size:9px;opacity:.55;font-weight:600;}
 
-#bars{display:flex;gap:6px;margin-top:6px;}
-.bar{flex:1;height:9px;background:#0b161e;border-radius:99px;overflow:hidden;position:relative;}
+#bars{display:flex;gap:6px;margin-top:6px;align-items:flex-end;}
+.gauge{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0;}
+.gauge b{font-size:7.5px;letter-spacing:.08em;font-weight:700;text-transform:uppercase;
+  color:#fff;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.bar{height:7px;background:#0b161e;border-radius:99px;overflow:hidden;position:relative;}
 .bar i{position:absolute;inset:0 100% 0 0;border-radius:99px;transition:right .3s;}
-.bar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-size:7.5px;letter-spacing:.1em;font-weight:700;text-transform:uppercase;
-  color:#fff;text-shadow:0 1px 2px #000c;}
 
 /* ---------- ticker / toasts ---------- */
 #toasts{pointer-events:none;margin:8px auto 0;display:flex;flex-direction:column;gap:5px;align-items:center;width:100%;padding:0 10px;}
@@ -60,7 +60,7 @@ canvas{display:block;position:fixed;inset:0;}
 #tip{font-size:10.5px;opacity:.75;text-align:center;margin-bottom:6px;min-height:13px;font-weight:600;}
 #dock{display:flex;gap:6px;overflow-x:auto;padding:2px;scrollbar-width:none;}
 #dock::-webkit-scrollbar{display:none}
-.card{flex:0 0 auto;width:78px;background:linear-gradient(180deg,#1c333fdd,#0e1b23ee);
+.card{flex:1 1 0;min-width:0;max-width:96px;background:linear-gradient(180deg,#1c333fdd,#0e1b23ee);
   border:2px solid var(--line);border-radius:10px;padding:6px 5px;text-align:center;
   transition:transform .1s,border-color .15s;cursor:pointer;}
 .card:active{transform:scale(.94)}
@@ -68,7 +68,8 @@ canvas{display:block;position:fixed;inset:0;}
 .card.no{opacity:.4}
 .card .ic{height:26px;display:flex;align-items:center;justify-content:center;}
 .card .ic svg{width:26px;height:26px}
-.card .nm{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+.card .nm{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.02em;margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .ct{font-size:9.5px;font-weight:700;color:var(--sun);margin-top:1px}
 .card.on .ct{color:#fff}
 .card .sub{font-size:7.5px;opacity:.6;font-weight:600}
@@ -76,7 +77,7 @@ canvas{display:block;position:fixed;inset:0;}
 #zoom{position:fixed;right:8px;bottom:calc(112px + env(safe-area-inset-bottom));display:flex;
   flex-direction:column;gap:5px;pointer-events:auto;}
 #zoom button{width:34px;height:34px;border-radius:9px;border:2px solid var(--line);
-  background:#101E27cc;color:var(--sand);font-size:16px;font-family:'Archivo Black';backdrop-filter:blur(4px);}
+  background:#101E27cc;color:var(--sand);font-size:16px;font-family:var(--font);font-weight:900;backdrop-filter:blur(4px);}
 
 /* ---------- modal ---------- */
 #modal{position:fixed;inset:0;background:#050d12e8;display:flex;align-items:center;justify-content:center;
@@ -84,7 +85,7 @@ canvas{display:block;position:fixed;inset:0;}
 #modal.hide{display:none}
 .sheet{max-width:400px;width:100%;background:var(--ink);border:3px solid var(--sun);border-radius:16px;
   padding:20px 18px;text-align:center;max-height:88vh;overflow:auto;}
-.sheet h1{font-family:'Archivo Black';font-size:30px;margin:0;line-height:.95;letter-spacing:-.02em;}
+.sheet h1{font-family:var(--font);font-weight:900;font-size:30px;margin:0;line-height:.95;letter-spacing:-.02em;}
 .sheet h1 em{font-style:normal;color:var(--coral)}
 .sheet .flag{display:flex;gap:3px;justify-content:center;margin-bottom:12px}
 .sheet .flag i{width:22px;height:5px;border-radius:99px}
@@ -92,7 +93,7 @@ canvas{display:block;position:fixed;inset:0;}
 .sheet ul{text-align:left;font-size:12px;line-height:1.6;padding-left:16px;margin:10px 0;opacity:.9}
 .sheet b{color:var(--sun)}
 .go{margin-top:14px;width:100%;padding:13px;border:0;border-radius:11px;background:var(--coral);
-  color:#fff;font-family:'Archivo Black';font-size:15px;letter-spacing:.06em;text-transform:uppercase;}
+  color:#fff;font-family:var(--font);font-weight:900;font-size:15px;letter-spacing:.06em;text-transform:uppercase;}
 .go:active{transform:scale(.97)}
 </style>
 </head>
@@ -109,9 +110,9 @@ canvas{display:block;position:fixed;inset:0;}
       <div class="stat" style="--v:#C8A2FF"><div class="k">Day</div><div class="n disp" id="sDay">1<small> 06:00</small></div></div>
     </div>
     <div id="bars">
-      <div class="bar"><i id="bHap" style="background:var(--sun)"></i><b id="tHap">HAPPINESS 50%</b></div>
-      <div class="bar"><i id="bRen" style="background:var(--mint)"></i><b id="tRen">GREEN 0%</b></div>
-      <div class="bar" style="flex:.55"><i id="bBat" style="background:#9BD3E8"></i><b id="tBat">BATTERY 0%</b></div>
+      <div class="gauge"><b id="tHap">HAPPINESS 50%</b><div class="bar"><i id="bHap" style="background:var(--sun)"></i></div></div>
+      <div class="gauge"><b id="tRen">GREEN 0%</b><div class="bar"><i id="bRen" style="background:var(--mint)"></i></div></div>
+      <div class="gauge" style="flex:.62"><b id="tBat">BATTERY 0%</b><div class="bar"><i id="bBat" style="background:#9BD3E8"></i></div></div>
     </div>
   </div>
 
@@ -251,7 +252,7 @@ const G={
   dayGreen:{g:0,t:0},
   tool:'solar', won:false, started:false,
   nameI:0, blackout:0,
-  chapter:0, chapterUnlocked:0, mode:'campaign',
+  chapter:0, chapterUnlocked:0, mode:'campaign', campaignDone:false,
   endlessScore:0, endlessBest:0,
 };
 
@@ -263,12 +264,16 @@ function loadProgress(){
     G.chapterUnlocked=clamp(p.chapterUnlocked|0,0,CHAPTERS.length-1);
     G.chapter=G.chapterUnlocked;
     G.endlessBest=p.endlessBest|0;
+    G.campaignDone=!!p.campaignDone;
+    // The campaign is over: come back into Endless, not the last chapter again.
+    if(G.campaignDone) G.mode='endless';
   }catch(e){}
 }
 function saveProgress(){
   try{
     localStorage.setItem('soldecuba.progress', JSON.stringify({
       chapterUnlocked:G.chapterUnlocked, endlessBest:G.endlessBest,
+      campaignDone:G.campaignDone,
     }));
   }catch(e){}
 }
@@ -328,8 +333,26 @@ function newGame(){
 /* ---------- camera ---------- */
 const cam={x:0,y:0,s:1};
 function centerCam(){
-  cam.s=Math.min(1.15, Math.max(.52, Math.min(W/(MW*TW*.62), H/(MH*TH*1.25))));
-  cam.x=W/2; cam.y=H/2-(MW+MH)*TH/4*cam.s;
+  // Frame the land, not the whole map diamond -- the ocean border is filler --
+  // into the band left between the HUD and the dock.
+  let minU=1e9,maxU=-1e9,minV=1e9,maxV=-1e9,any=false;
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+    if(!land(map[y][x])) continue;
+    any=true;
+    const u=(x-y)*TW/2, v=(x+y)*TH/2;
+    if(u<minU)minU=u; if(u>maxU)maxU=u;
+    if(v<minV)minV=v; if(v>maxV)maxV=v;
+  }
+  if(!any){ maxU=(MW+MH)*TW/4; minU=-maxU; minV=0; maxV=(MW+MH)*TH/2; }
+  const top=($('top')?$('top').offsetHeight:96)+14;
+  const bot=($('bottom')?$('bottom').offsetHeight:112)+10;
+  const availW=Math.max(160,W-14), availH=Math.max(200,H-top-bot);
+  const spanU=(maxU-minU)+TW*1.5, spanV=(maxV-minV)+TH*4; // pad: tile depth + town labels
+  // Never shrink below a tappable tile size -- a long, thin Cuba will not fit a
+  // phone width at a playable zoom, so it pans instead (and stays land-centred).
+  cam.s=clamp(Math.min(availW/spanU, availH/spanV), .44, 1.15);
+  cam.x=W/2-(minU+maxU)/2*cam.s;
+  cam.y=top+availH/2-(minV+maxV)/2*cam.s;
 }
 function iso(x,y){ return {x:cam.x+(x-y)*TW/2*cam.s, y:cam.y+(x+y)*TH/2*cam.s}; }
 function pickTile(px,py){
@@ -991,7 +1014,7 @@ function campaignComplete(){
   $('modal').classList.remove('hide');
   $('btnGo').onclick=()=>{
     $('modal').classList.add('hide');
-    G.mode='endless'; G.endlessScore=0;
+    G.mode='endless'; G.endlessScore=0; G.campaignDone=true; saveProgress();
     newGame(); intro();
   };
 }
@@ -1010,8 +1033,8 @@ function resize(){
   cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
   ctx.setTransform(DPR,0,0,DPR,0,0);
 }
-addEventListener('resize',()=>{const s=cam.s;resize();});
-resize(); loadProgress(); newGame(); buildDock(); intro();
+addEventListener('resize',()=>{ resize(); centerCam(); });
+resize(); loadProgress(); newGame(); buildDock(); centerCam(); intro();
 requestAnimationFrame(loop);
 })();
 </script>
