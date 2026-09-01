@@ -12,3 +12,5 @@ android/
 build/
 .env
 *.tsbuildinfo
+assets/game_local.html
+assets/game_new.html
