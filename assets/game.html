@@ -130,7 +130,8 @@ canvas{display:block;position:fixed;inset:0;}
 </div>
 
 <div id="zoom">
-  <button id="zin">+</button><button id="zout">−</button>
+  <button id="mute" aria-label="Sound">🔊</button>
+  <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
 </div>
 
 <div id="modal">
@@ -154,7 +155,7 @@ const fmtShort=n=> n<10000 ? fmt(n)
   : n<1e6 ? (n/1000).toFixed(n<1e5?1:0)+'k'
   : (n/1e6).toFixed(1)+'M';
 
-const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const cv=document.getElementById('c'); const rawCtx=cv.getContext('2d'); let ctx=rawCtx;
 let DPR=1,W=0,H=0;
 
 /* ---------- map ---------- */
@@ -170,7 +171,9 @@ const T={
   hill :{z:19,top:'#8fa04f',l:'#6c7a3b',r:'#5c6832',land:1},
   mount:{z:30,top:'#9a8f7e',l:'#786f61',r:'#665e51',land:2},
 };
-let map=[], props=[];
+let map=[], props=[], order=[];
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+for(const k in T){const d=T[k];d.cTop=hex2rgb(d.top);d.cL=hex2rgb(d.l);d.cR=hex2rgb(d.r);}
 
 function noise2(scale){
   const gw=Math.ceil(MW/scale)+3, gh=Math.ceil(MH/scale)+3, g=[];
@@ -206,6 +209,8 @@ function genIsland(){
     }
     map.push(row);
   }
+  order.length=0;
+  for(let d=0;d<MW+MH-1;d++) for(let x=Math.max(0,d-MH+1);x<Math.min(MW,d+1);x++) order.push(map[d-x][x]);
   // coastline detection + palm/decor
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
     const c=map[y][x];
@@ -214,6 +219,22 @@ function genIsland(){
       const n=at(x+dx,y+dy);
       if(!n||!T[n.t].land){c.coast=true;break;}
     }
+    // how enclosed the tile is by taller ground -- cheap ambient occlusion
+    let occ=0;
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){
+      const n=at(x+dx,y+dy); if(n&&T[n.t].z>T[c.t].z) occ+=Math.min(3,(T[n.t].z-T[c.t].z)/7);
+    }
+    c.ao=clamp(1-occ*.055,.70,1);
+    // water that touches land gets a surf line
+    c.shore=false;
+    if(!T[c.t].land) for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+      const n=at(x+dx,y+dy); if(n&&T[n.t].land){c.shore=true;break;}
+    }
+    c.depth=(x+y)/(MW+MH-2);                       // 0 far horizon .. 1 near camera
+    // a side face is only visible when the tile in front of it is lower
+    const fl=at(x,y+1), fr=at(x+1,y);
+    c.needL=!fl||T[fl.t].z<T[c.t].z;
+    c.needR=!fr||T[fr.t].z<T[c.t].z;
     if(c.t==='jung'&&Math.random()<.85) props.push({x,y,k:'palm',s:rnd(.8,1.15),o:rnd(-8,8)});
     else if(c.t==='sand'&&c.coast&&Math.random()<.25) props.push({x,y,k:'palm',s:rnd(.7,1),o:rnd(-8,8)});
     else if(c.t==='mount'&&Math.random()<.3) props.push({x,y,k:'rock',s:rnd(.8,1.2),o:rnd(-6,6)});
@@ -360,6 +381,7 @@ function centerCam(){
   // Never shrink below a tappable tile size -- a long, thin Cuba will not fit a
   // phone width at a playable zoom, so it pans instead (and stays land-centred).
   cam.s=clamp(Math.min(availW/spanU, availH/spanV), .44, 1.15);
+  cam.ts=cam.s;
   cam.x=W/2-(minU+maxU)/2*cam.s;
   cam.y=top+availH/2-(minV+maxV)/2*cam.s;
 }
@@ -429,16 +451,19 @@ function build(c){
     }else{
       G.peso+=Math.round(DEFS[c.b.k].cost*.5);
       G.builds=G.builds.filter(b=>b!==c.b);
+      popup(c,'+'+Math.round(DEFS[c.b.k].cost*.5)+'₱','#FFC847');
+      dust(c,9,'#a89a80');
       toast('Demolished, half refunded','#FFC847');
     }
     c.b=null; beep(300,.05); render(); return;
   }
   const d=DEFS[t];
   G.peso-=d.cost;
-  const b={x:c.x,y:c.y,k:t,spin:rnd(0,6.3),out:0,eff:t==='wind'?windFactor(c):t==='solar'?solarFactor(c):1,age:0};
+  const b={x:c.x,y:c.y,k:t,spin:rnd(0,6.3),out:0,eff:t==='wind'?windFactor(c):t==='solar'?solarFactor(c):1,age:0,grow:0};
   c.b=b; G.builds.push(b);
-  beep(t==='wind'?520:660,.07);
-  burst(c, t==='wind'?'💨':t==='solar'?'☀️':t==='batt'?'🔋':'🌴',4);
+  sfxPlace();
+  ring(c, DEFS[t].c); dust(c,7);
+  burst(c, t==='wind'?'💨':t==='solar'?'☀️':t==='batt'?'🔋':'🌴',3);
   if(t==='wind'&&b.eff>1.35) toast('Great wind spot! +%'+Math.round((b.eff-1)*100),'#7FD1C1');
   if(t==='solar'&&b.eff>1.2) toast('Sunny spot! +%'+Math.round((b.eff-1)*100),'#FFC847');
   render();
@@ -460,8 +485,10 @@ function tickHour(dt){
   // hurricane
   G.stormNext-=dt;
   if(G.stormNext<=0&&G.storm<=0){ G.storm=rnd(4,7); G.stormNext=rnd(110,190)*curMods().stormMul;
+    G.shake=1;
     toast('⚠️ HURRICANE INCOMING — turbines stopped!','#E8503A','#3a0f0f'); beep(90,.3); }
   if(G.storm>0){ G.storm-=dt; G.wind=1.6; if(G.storm<=0) toast('Storm cleared ☀️','#7FD1C1'); }
+  G.shake=Math.max(0,(G.shake||0)-dt*.55);
 
   const sun=sunNow();
   // production
@@ -539,6 +566,13 @@ function endOfDay(){
   if(G.day%3===0 && G.diesels.length){
     toast('Diesel fuel bill paid 💸','#E8503A');
   }
+  if(G.villages.length){
+    let big=G.villages[0];
+    for(const v of G.villages) if(v.pop>big.pop) big=v;
+    const take=Math.round(pop*.16*(.4+G.happy/100)*24);
+    popup({x:big.x,y:big.y},'+'+fmtShort(take)+'₱','#FFD778');
+    sfxCoin();
+  }
   // victory / endless scoring
   if(G.mode==='campaign'){
     const ch=CHAPTERS[G.chapter];
@@ -558,56 +592,279 @@ function endOfDay(){
 /* ---------- effects ---------- */
 const fx=[];
 function burst(c,txt,n){
-  const p=iso(c.x,c.y);
-  for(let i=0;i<n;i++) fx.push({x:c.x,y:c.y,t:txt,life:1,vy:rnd(18,34),dx:rnd(-16,16),s:rnd(.8,1.3)});
+  for(let i=0;i<n;i++) fx.push({k:'t',x:c.x,y:c.y,t:txt,life:1,vy:rnd(18,34),dx:rnd(-16,16),s:rnd(.8,1.3)});
 }
+function ring(c,col){ fx.push({k:'r',x:c.x,y:c.y,life:1,col:col||'#FFE9A8'}); }
+function dust(c,n,col){
+  for(let i=0;i<n;i++) fx.push({k:'d',x:c.x,y:c.y,life:1,col:col||'#e8dcc0',
+    dx:rnd(-20,20),dy:rnd(-4,4),vy:rnd(6,20),s:rnd(1.1,2.6)});
+}
+function popup(c,txt,col){ fx.push({k:'p',x:c.x,y:c.y,t:txt,col:col||'#FFC847',life:1,vy:26}); }
 function drawFx(dt){
   for(let i=fx.length-1;i>=0;i--){
-    const f=fx[i]; f.life-=dt*.55;
+    const f=fx[i];
+    f.life-=dt*(f.k==='r'?1.7:f.k==='d'?1.15:.55);
     if(f.life<=0){fx.splice(i,1);continue;}
     const p=iso(f.x,f.y), z=zOf(map[f.y][f.x])*cam.s;
-    ctx.globalAlpha=clamp(f.life,0,1);
-    ctx.font=(13*f.s*cam.s+6)+'px serif'; ctx.textAlign='center';
-    ctx.fillText(f.t, p.x+f.dx*cam.s, p.y+TH/2*cam.s-z-(1-f.life)*f.vy*2.4);
+    const bx=p.x, by=p.y+TH/2*cam.s-z;
+    const a=clamp(f.life,0,1);
+    ctx.globalAlpha=a;
+    if(f.k==='r'){                                  // expanding ground ring
+      const e=1-f.life;
+      ctx.globalAlpha=a*.7;
+      ctx.strokeStyle=f.col; ctx.lineWidth=2.2*cam.s;
+      dia(bx,by,TW/2*cam.s*(.35+e*.95),TH/2*cam.s*(.35+e*.95));ctx.stroke();
+    }else if(f.k==='d'){                            // dust kicked up on placement
+      ctx.fillStyle=f.col;
+      const e=1-f.life;
+      ctx.beginPath();
+      ctx.arc(bx+f.dx*cam.s*e, by+f.dy*cam.s-e*f.vy*cam.s, f.s*cam.s*a, 0, 7);
+      ctx.fill();
+    }else if(f.k==='p'){                            // floating number
+      ctx.fillStyle=f.col;
+      ctx.font='800 '+(11*cam.s+7)+'px system-ui,-apple-system,sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText(f.t, bx, by-(1-f.life)*f.vy*2.2);
+    }else{
+      ctx.font=(13*f.s*cam.s+6)+'px serif'; ctx.textAlign='center';
+      ctx.fillText(f.t, bx+f.dx*cam.s, by-(1-f.life)*f.vy*2.4);
+    }
     ctx.globalAlpha=1;
   }
 }
 
 /* ---------- sound ---------- */
-let AC=null;
-function beep(f,d,type='square'){
+/* Everything is synthesised at runtime: no audio files, so the app stays
+   offline and small. The graph is only built on the first user gesture,
+   which is what iOS requires. */
+const SND={on:true,ready:false,step:0,next:0};
+function mkNoise(type,freq,q,gain){
+  const A=SND.ac, src=A.createBufferSource();
+  src.buffer=SND.noise; src.loop=true;
+  const f=A.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q;
+  const g=A.createGain(); g.gain.value=gain;
+  src.connect(f); f.connect(g); g.connect(SND.amb); src.start();
+  return {f,g};
+}
+function audioInit(){
+  if(SND.ready) return;
   try{
-    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
-    const o=AC.createOscillator(),g=AC.createGain();
-    o.type=type;o.frequency.value=f;o.connect(g);g.connect(AC.destination);
-    g.gain.setValueAtTime(.05,AC.currentTime);
-    g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);
-    o.start();o.stop(AC.currentTime+d);
+    const A=new (window.AudioContext||window.webkitAudioContext)();
+    SND.ac=A;
+    if(A.state==='suspended') A.resume();
+    SND.master=A.createGain(); SND.master.gain.value=SND.on?.9:0; SND.master.connect(A.destination);
+    SND.sfx=A.createGain(); SND.sfx.gain.value=.55; SND.sfx.connect(SND.master);
+    SND.amb=A.createGain(); SND.amb.gain.value=.9;  SND.amb.connect(SND.master);
+    SND.mus=A.createGain(); SND.mus.gain.value=.30; SND.mus.connect(SND.master);
+    // one brown-noise buffer, reused for sea, wind and rain
+    const len=A.sampleRate*3, buf=A.createBuffer(1,len,A.sampleRate), d=buf.getChannelData(0);
+    let v=0;
+    for(let i=0;i<len;i++){ const w=Math.random()*2-1; v=(v+.021*w)/1.021; d[i]=v*3.4; }
+    SND.noise=buf;
+    SND.sea =mkNoise('lowpass',430,.7,.13);
+    SND.wind=mkNoise('bandpass',620,1.9,0);
+    SND.rain=mkNoise('highpass',1500,.7,0);
+    SND.ready=true;
+    SND.next=A.currentTime+.2;
   }catch(e){}
+}
+function audioTick(){
+  if(!SND.ready) return;
+  const A=SND.ac, t=A.currentTime;
+  SND.wind.g.gain.setTargetAtTime(clamp(G.wind,0,1.5)*.085, t, .7);
+  SND.wind.f.frequency.setTargetAtTime(420+clamp(G.wind,0,1.5)*820, t, .9);
+  SND.rain.g.gain.setTargetAtTime(G.storm>0?.17:0, t, 1.1);
+  SND.sea.g.gain.setTargetAtTime(.11+(G.storm>0?.09:0), t, 1.4);
+  music();
+}
+/* a plucked voice */
+function pluck(when,freq,dur,gain,type){
+  const A=SND.ac, o=A.createOscillator(), g=A.createGain(), f=A.createBiquadFilter();
+  o.type=type||'triangle'; o.frequency.value=freq;
+  f.type='lowpass'; f.frequency.setValueAtTime(freq*7,when);
+  f.frequency.exponentialRampToValueAtTime(Math.max(220,freq*1.6),when+dur);
+  g.gain.setValueAtTime(.0001,when);
+  g.gain.exponentialRampToValueAtTime(gain,when+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,when+dur);
+  o.connect(f);f.connect(g);g.connect(SND.mus);
+  o.start(when);o.stop(when+dur+.02);
+}
+function clave(when){
+  const A=SND.ac, o=A.createOscillator(), g=A.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(2100,when);
+  o.frequency.exponentialRampToValueAtTime(1200,when+.05);
+  g.gain.setValueAtTime(.22,when);
+  g.gain.exponentialRampToValueAtTime(.0001,when+.07);
+  o.connect(g);g.connect(SND.mus);o.start(when);o.stop(when+.09);
+}
+// 3-2 son clave under a sparse pentatonic montuno
+const CLAVE=[1,0,0,1,0,0,1,0,0,0,1,0,1,0,0,0];
+const PENT=[0,2,4,7,9,12,14,16];
+const HZ=n=>261.63*Math.pow(2,n/12);
+function music(){
+  const A=SND.ac, spb=60/96/2;                    // 96 BPM, eighth notes
+  while(SND.next < A.currentTime+.25){
+    const st=SND.step%16, bar=Math.floor(SND.step/16);
+    if(CLAVE[st]) clave(SND.next);
+    if(st%2===0 && Math.random()<.55){
+      const deg=PENT[(Math.floor(bar*1.7)+st/2)%PENT.length];
+      pluck(SND.next,HZ(deg-12),.42,.10,'triangle');
+    }
+    if(st===0||st===6) pluck(SND.next,HZ(PENT[bar%4]-24),.55,.13,'sine');
+    SND.next+=spb; SND.step++;
+  }
+}
+/* one-shot effects */
+function beep(f,d,type='square'){
+  if(!SND.ready) return;
+  try{
+    const A=SND.ac, t=A.currentTime, o=A.createOscillator(), g=A.createGain(), fl=A.createBiquadFilter();
+    o.type=type; o.frequency.setValueAtTime(f,t);
+    fl.type='lowpass'; fl.frequency.value=Math.max(700,f*4);
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime(.07,t+.006);
+    g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(fl);fl.connect(g);g.connect(SND.sfx);
+    o.start(t);o.stop(t+d+.02);
+  }catch(e){}
+}
+function sfxPlace(){
+  if(!SND.ready) return;
+  const A=SND.ac,t=A.currentTime;
+  beep(220,.10,'sine');
+  const n=A.createBufferSource(); n.buffer=SND.noise;
+  const f=A.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900;
+  const g=A.createGain();
+  g.gain.setValueAtTime(.20,t); g.gain.exponentialRampToValueAtTime(.0001,t+.16);
+  n.connect(f);f.connect(g);g.connect(SND.sfx); n.start(t); n.stop(t+.2);
+}
+function sfxCoin(){ if(!SND.ready)return;
+  const t=SND.ac.currentTime; pluckSfx(t,880,.10); pluckSfx(t+.07,1320,.14); }
+function pluckSfx(when,freq,dur){
+  const A=SND.ac,o=A.createOscillator(),g=A.createGain();
+  o.type='triangle';o.frequency.value=freq;
+  g.gain.setValueAtTime(.0001,when);
+  g.gain.exponentialRampToValueAtTime(.09,when+.005);
+  g.gain.exponentialRampToValueAtTime(.0001,when+dur);
+  o.connect(g);g.connect(SND.sfx);o.start(when);o.stop(when+dur+.02);
+}
+function setMuted(m){
+  SND.on=!m;
+  if(SND.ready) SND.master.gain.setTargetAtTime(SND.on?.9:0, SND.ac.currentTime, .05);
+  const el=$('mute'); if(el) el.textContent=SND.on?'🔊':'🔇';
+  try{ localStorage.setItem('soldecuba.muted', m?'1':'0'); }catch(e){}
 }
 
 /* ---------- drawing helpers ---------- */
 function dia(cx,cy,hw,hh){ ctx.beginPath();ctx.moveTo(cx,cy-hh);ctx.lineTo(cx+hw,cy);ctx.lineTo(cx,cy+hh);ctx.lineTo(cx-hw,cy);ctx.closePath(); }
-function tint(){
-  const h=G.hour;
-  let col=[0,0,0], a=0;
-  if(h<5)      {col=[16,32,70]; a=.52;}
-  else if(h<7) {col=[240,120,60]; a=lerp(.42,0,(h-5)/2);}
-  else if(h<17){col=[255,240,180]; a=.03;}
-  else if(h<19.5){col=[255,120,50]; a=lerp(0,.34,(h-17)/2.5);}
-  else if(h<21){col=[30,40,90]; a=lerp(.28,.5,(h-19.5)/1.5);}
-  else         {col=[16,32,70]; a=.52;}
-  if(G.storm>0){col=[40,50,60];a=Math.max(a,.35);}
-  return {col,a};
+const SKY=[[0,[7,18,35]],[4.6,[9,22,44]],[6.0,[58,64,112]],[6.9,[196,116,96]],
+           [8.2,[36,116,156]],[12,[15,124,166]],[16.5,[22,116,158]],
+           [18.2,[214,120,86]],[19.4,[92,62,104]],[20.6,[20,32,66]],
+           [22,[8,20,38]],[24,[7,18,35]]];
+function skyRGB(h){
+  for(let i=1;i<SKY.length;i++){
+    if(h<=SKY[i][0]){
+      const a=SKY[i-1],b=SKY[i],t=(h-a[0])/(b[0]-a[0]);
+      return [lerp(a[1][0],b[1][0],t),lerp(a[1][1],b[1][1],t),lerp(a[1][2],b[1][2],t)];
+    }
+  }
+  return SKY[SKY.length-1][1].slice();
 }
-function skyColor(){
+const rgb=c=>'rgb('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+')';
+
+/* ---------- lighting ---------- */
+const LIGHT={bucket:null};
+function updateLight(force){
   const h=G.hour;
-  if(h<5) return '#071223';
-  if(h<7) return '#2a3a63';
-  if(h<17.5) return '#0d6f92';
-  if(h<19.5) return '#8a4a52';
-  if(h<21) return '#1a2547';
-  return '#071223';
+  const key=Math.round(h*6)+'|'+(G.storm>0?1:0)+'|'+(G.cloud>.5?1:0);
+  if(!force&&key===LIGHT.bucket) return false;
+  LIGHT.bucket=key;
+  // Sun elevation: +1 at noon, 0 on the horizon at 06:00/18:00, negative at night.
+  // The light fades across a wide band around the horizon so dusk stays golden
+  // instead of snapping to black a few minutes after six.
+  const elev=Math.sin(Math.PI*(h-6)/12);
+  const above=clamp((elev+.34)/.58,0,1);                     // 0 night .. 1 high sun
+  const t=clamp(elev,0,1);                                   // noon-ness
+  const isDay=above>.02;
+  const storm=G.storm>0?.5:lerp(1,.82,clamp(G.cloud,0,1));
+  LIGHT.t=t; LIGHT.isDay=isDay; LIGHT.above=above; LIGHT.elev=elev;
+  LIGHT.day=clamp(above*2.0,0,1);
+  LIGHT.az=clamp((h-6)/12,0,1);                              // 0 sunrise .. 1 sunset
+  // key light: deep orange raking the horizon, white-gold overhead
+  LIGHT.key=[255,lerp(132,248,t),lerp(58,214,t)];
+  LIGHT.keyI=above*lerp(.46,.95,t)*storm;
+  const sky=skyRGB(h); LIGHT.sky=sky;
+  // Ambient is the sky itself, softened toward neutral daylight, falling back to
+  // moonlight after dark. This is what lets a sunset warm the whole island.
+  LIGHT.amb=[lerp(78,150*.55+sky[0]*.45,LIGHT.day),
+             lerp(96,175*.55+sky[1]*.45,LIGHT.day),
+             lerp(140,200*.55+sky[2]*.45,LIGHT.day)];
+  LIGHT.ambI=lerp(.72,.58,LIGHT.day)*lerp(1,.86,G.storm>0?1:0);
+  // Sky bounce: a little of the sky lands on every surface. Without it a purely
+  // multiplicative model crushes dusk and night into silhouette.
+  LIGHT.bounce=.17*(.40+.60*LIGHT.day);
+  // how much of the key each face catches
+  LIGHT.fTop  = .42+.58*t;
+  LIGHT.fLeft = .22+.74*clamp(1-LIGHT.az*2,0,1)*(1-t*.55);
+  LIGHT.fRight= .22+.74*clamp(LIGHT.az*2-1,0,1)*(1-t*.55);
+  // cast shadows stretch out at dawn and dusk
+  LIGHT.shLen=lerp(3.2,.40,t);
+  LIGHT.shDir=1-2*LIGHT.az;                                  // +1 shadows fall right
+  LIGHT.shA=above*lerp(.16,.30,t)*storm;
+  return true;
+}
+function faceCol(alb,f,ao,hz){
+  const L=LIGHT,sky=L.sky;
+  let r=(alb[0]*(L.amb[0]/255*L.ambI+L.key[0]/255*L.keyI*f)+sky[0]*L.bounce)*ao;
+  let g=(alb[1]*(L.amb[1]/255*L.ambI+L.key[1]/255*L.keyI*f)+sky[1]*L.bounce)*ao;
+  let b=(alb[2]*(L.amb[2]/255*L.ambI+L.key[2]/255*L.keyI*f)+sky[2]*L.bounce)*ao;
+  // moonlight desaturates and cools rather than just going dark
+  const n=(1-L.day)*.62;
+  if(n>0){
+    const lum=r*.3+g*.6+b*.1;
+    r=lerp(r,lum*.52+14,n); g=lerp(g,lum*.70+22,n); b=lerp(b,lum*1.02+42,n);
+  }
+  return rgb([lerp(r,sky[0],hz),lerp(g,sky[1],hz),lerp(b,sky[2],hz)]);
+}
+// Colours that are their own light source keep their value: lit windows, the
+// glint on a panel, the little readouts over a building.
+const EMISSIVE=new Set(['#FFE79A','#FFF3B0','#FFC847','#E8503A','#9BD3E8','#7FD1C1','#F2E3C2']);
+let toneCache=new Map(), toneBucket=null;
+function tone(v){
+  if(typeof v!=='string'||v.charCodeAt(0)!==35) return v;    // gradients / rgba() pass through
+  if(EMISSIVE.has(v)) return v;
+  if(toneBucket!==LIGHT.bucket){toneCache=new Map();toneBucket=LIGHT.bucket;}
+  const hit=toneCache.get(v); if(hit) return hit;
+  const h6=v.length===4?'#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3]:v;
+  const out=faceCol(hex2rgb(h6),LIGHT.fTop*.60+.40,1,0);
+  toneCache.set(v,out); return out;
+}
+// Props and buildings carry ~45 hardcoded colours. Rather than touch every call
+// site, the decor pass runs through this proxy so they all pick up the light.
+const litCtx=new Proxy(rawCtx,{
+  get(t,k){ const v=t[k]; return typeof v==='function'?v.bind(t):v; },
+  set(t,k,v){ t[k]=(k==='fillStyle'||k==='strokeStyle')?tone(v):v; return true; }
+});
+
+// Recomputed only when the light bucket changes, never per frame.
+function shadeAll(){
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+    const c=map[y][x],d=T[c.t];
+    const hz=(1-c.depth)*(.06+LIGHT.day*.20);      // distance haze toward the horizon
+    c.kTop=faceCol(d.cTop,LIGHT.fTop,c.ao,hz);
+    c.kL  =faceCol(d.cL,LIGHT.fLeft,c.ao*.95,hz);
+    c.kR  =faceCol(d.cR,LIGHT.fRight,c.ao*.95,hz);
+    // Swell is a colour ramp on the tile itself, not a diamond drawn on top of
+    // it -- overlaid diamonds read as a tiled grid rather than as water.
+    if(!d.land){
+      c.wave=[];
+      for(let i=0;i<10;i++){
+        const k=(i/9-.5)*2;                                  // -1 trough .. +1 crest
+        c.wave.push(faceCol([d.cTop[0]+k*10,d.cTop[1]+k*17,d.cTop[2]+k*20],
+                            LIGHT.fTop*(1+k*.13),c.ao,hz));
+      }
+    }
+  }
 }
 
 /* ---------- building drawings ---------- */
@@ -644,9 +901,11 @@ function drawSolar(cx,cy,b){
   ctx.strokeStyle='#8a95a1';ctx.lineWidth=1.6;
   ctx.beginPath();ctx.moveTo(cx-9,cy+3);ctx.lineTo(cx-9,cy-6);ctx.moveTo(cx+9,cy+3);ctx.lineTo(cx+9,cy-6);ctx.stroke();
   const py=cy-10;
-  ctx.fillStyle='#16324f';dia(cx,py,18,9);ctx.fill();
-  ctx.strokeStyle='#0b1c2e';ctx.lineWidth=1.4;ctx.stroke();
-  ctx.strokeStyle='#2b5a86';ctx.lineWidth=.9;
+  const pg=ctx.createLinearGradient(cx-18,py-9,cx+18,py+9);
+  pg.addColorStop(0,'#2f6ea8'); pg.addColorStop(.55,'#1b3f66'); pg.addColorStop(1,'#12293f');
+  dia(cx,py,18,9); ctx.fillStyle=pg; ctx.fill();
+  ctx.strokeStyle='#cdb27a';ctx.lineWidth=1.5;ctx.stroke();     // warm frame lifts it off the grass
+  ctx.strokeStyle='#4d86bd';ctx.lineWidth=.9;
   for(const t of [.25,.5,.75]){
     ctx.beginPath();ctx.moveTo(cx-18+18*t,py-9*t);ctx.lineTo(cx+18*t,py+9-9*t);ctx.stroke();
     ctx.beginPath();ctx.moveTo(cx-18+18*t,py+9*t);ctx.lineTo(cx+18*t,py-9+9*t);ctx.stroke();
@@ -665,6 +924,11 @@ function drawWind(cx,cy,b){
   ctx.fillStyle=grd;
   ctx.beginPath();ctx.moveTo(cx-3.2,cy);ctx.lineTo(cx+3.2,cy);ctx.lineTo(cx+1.5,cy-th);ctx.lineTo(cx-1.5,cy-th);ctx.closePath();ctx.fill();
   ctx.fillStyle='#e9eef2';ctx.fillRect(cx-4,cy-th-4,8,5.5);
+  const spd=clamp((b.out||0)/DEFS.wind.peak,0,1);
+  if(spd>.25){                                     // sweep blur at speed
+    ctx.save();ctx.globalAlpha=spd*.22;ctx.fillStyle='#eef4fa';
+    ctx.beginPath();ctx.arc(cx+2.5,cy-th-1.4,18,0,7);ctx.fill();ctx.restore();
+  }
   ctx.save();ctx.translate(cx+2.5,cy-th-1.4);ctx.rotate(b.spin);
   for(let i=0;i<3;i++){
     ctx.rotate(Math.PI*2/3);
@@ -687,7 +951,7 @@ function drawBatt(cx,cy,b){
     ctx.fillStyle=on?'#7FD1C1':'#0e1a22';
     ctx.fillRect(cx-9+i*6.5,cy-9,4,4.2);
   }
-  ctx.fillStyle='#FFC847';ctx.font='bold 8px Archivo';ctx.textAlign='center';
+  ctx.fillStyle='#FFC847';ctx.font='bold 8px system-ui,-apple-system,sans-serif';ctx.textAlign='center';
   ctx.fillText('⚡',cx,cy-13);
 }
 function drawDiesel(cx,cy,b){
@@ -704,7 +968,7 @@ function drawDiesel(cx,cy,b){
       ctx.beginPath();ctx.arc(cx-6.5+Math.sin(t*5+i)*5, cy-33-t*26, 2+t*6.5,0,7);ctx.fill();
     }
     ctx.globalAlpha=1;
-    ctx.fillStyle='#E8503A';ctx.font='bold 8px Archivo';ctx.textAlign='center';
+    ctx.fillStyle='#E8503A';ctx.font='bold 8px system-ui,-apple-system,sans-serif';ctx.textAlign='center';
     ctx.fillText(b.mw.toFixed(0)+' MW',cx,cy+15);
   }
 }
@@ -730,11 +994,11 @@ function drawVillage(cx,cy,v){
     if(night&&lit>.4){ ctx.globalAlpha=.16*lit;ctx.fillStyle='#FFE79A';ctx.beginPath();ctx.arc(x,y-hh*.65,9*s,0,7);ctx.fill();ctx.globalAlpha=1; }
   });
   // name
-  ctx.font='700 8.5px Archivo';ctx.textAlign='center';
+  ctx.font='700 8.5px system-ui,-apple-system,sans-serif';ctx.textAlign='center';
   ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(cx-19,cy+7,38,11);
   ctx.fillStyle=lit>.5?'#F2E3C2':'#E8503A';
   ctx.fillText(v.name.slice(0,10),cx,cy+15);
-  ctx.font='700 7px Archivo';ctx.fillStyle='#9BD3E8';
+  ctx.font='700 7px system-ui,-apple-system,sans-serif';ctx.fillStyle='#9BD3E8';
   ctx.fillText('👤'+v.pop,cx,cy-24);
   if(lit<.45&&night){ ctx.font='11px serif';ctx.fillText('😠',cx,cy-33); }
   else if(G.happy>72){ ctx.font='11px serif';ctx.fillText(G.happy>88?'🎉':'🙂',cx,cy-33); }
@@ -743,109 +1007,202 @@ function drawVillage(cx,cy,v){
 /* ---------- main render ---------- */
 let hover=null, now=0, DT=0;
 function render(){
-  ctx.setTransform(DPR,0,0,DPR,0,0);
-  // sky
-  const sky=skyColor();
+  const shk=(G.shake||0)*(G.storm>0?1:.4);
+  const sx=shk?Math.sin(now/47)*shk*5:0, sy=shk?Math.cos(now/39)*shk*4:0;
+  ctx.setTransform(DPR,0,0,DPR,sx*DPR,sy*DPR);
+  if(updateLight()) shadeAll();
+  const L=LIGHT, sky=L.sky;
+
+  /* ---- sky ---- */
   const g=ctx.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,sky);g.addColorStop(1,'#062a3d');
+  g.addColorStop(0,rgb([sky[0]*.72,sky[1]*.78,sky[2]*.92]));
+  g.addColorStop(.55,rgb(sky));
+  g.addColorStop(1,rgb([lerp(sky[0],14,.45),lerp(sky[1],44,.45),lerp(sky[2],62,.45)]));
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-  // stars
-  if(G.hour<5.5||G.hour>19.5){
-    ctx.fillStyle='#ffffff';
-    for(let i=0;i<60;i++){
-      const x=(i*137.5)%W, y=(i*79.3)%(H*.5);
-      ctx.globalAlpha=.25+.55*Math.abs(Math.sin(now/900+i));
+
+  /* ---- stars, fading out as the day comes up ---- */
+  const starA=clamp(1-L.day*2.2,0,1);
+  if(starA>.02){
+    ctx.fillStyle='#fff';
+    for(let i=0;i<70;i++){
+      const x=(i*137.5)%W, y=(i*79.3)%(H*.55);
+      ctx.globalAlpha=starA*(.22+.55*Math.abs(Math.sin(now/900+i)));
       ctx.fillRect(x,y,1.6,1.6);
     }
     ctx.globalAlpha=1;
   }
-  // sun / moon
-  const sa=(G.hour-6)/12*Math.PI;
-  if(G.hour>5.5&&G.hour<18.5){
-    const sx=W*0.5-Math.cos(sa)*W*.42, sy=H*.42-Math.sin(sa)*H*.34;
-    ctx.globalAlpha=.9;ctx.fillStyle='#FFE08A';ctx.beginPath();ctx.arc(sx,sy,16,0,7);ctx.fill();
-    ctx.globalAlpha=.12;ctx.beginPath();ctx.arc(sx,sy,40,0,7);ctx.fill();ctx.globalAlpha=1;
+
+  /* ---- sun / moon, with bloom ---- */
+  let sunX=W*.5, sunY=-999;
+  if(L.isDay){
+    sunX=W*(.06+.88*L.az);
+    sunY=H*.68-Math.max(0,L.elev)*H*.42;   // stays clear of the HUD at noon
+    const glow=ctx.createRadialGradient(sunX,sunY,4,sunX,sunY,86);
+    glow.addColorStop(0,'rgba(255,240,190,.55)');
+    glow.addColorStop(.35,'rgba(255,200,110,.22)');
+    glow.addColorStop(1,'rgba(255,190,90,0)');
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sunX,sunY,86,0,7);ctx.fill();
+    ctx.fillStyle=rgb([255,lerp(214,246,L.t),lerp(150,214,L.t)]);
+    ctx.beginPath();ctx.arc(sunX,sunY,15,0,7);ctx.fill();
   }else{
-    ctx.globalAlpha=.85;ctx.fillStyle='#DCE7F5';ctx.beginPath();ctx.arc(W*.78,H*.16,11,0,7);ctx.fill();ctx.globalAlpha=1;
+    sunX=W*.78; sunY=H*.15;
+    const glow=ctx.createRadialGradient(sunX,sunY,2,sunX,sunY,52);
+    glow.addColorStop(0,'rgba(214,230,255,.30)');
+    glow.addColorStop(1,'rgba(214,230,255,0)');
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sunX,sunY,52,0,7);ctx.fill();
+    ctx.fillStyle='#DCE7F5';ctx.beginPath();ctx.arc(sunX,sunY,11,0,7);ctx.fill();
   }
 
-  // ground
-  const order=[];
-  for(let s=0;s<MW+MH-1;s++) for(let x=Math.max(0,s-MH+1);x<Math.min(MW,s+1);x++) order.push(map[s-x][x]);
-
-  for(const c of order){
-    const p=iso(c.x,c.y), z=zOf(c)*cam.s, d=T[c.t];
-    const hw=TW/2*cam.s, hh=TH/2*cam.s;
-    const cxp=p.x, cyp=p.y+hh-z;
-    if(cxp<-90||cxp>W+90||cyp<-90||cyp>H+120) continue;
-    // side faces
-    const depth=(z>0?z:0)+8*cam.s;
-    ctx.fillStyle=d.l;
-    ctx.beginPath();ctx.moveTo(cxp-hw,cyp);ctx.lineTo(cxp,cyp+hh);ctx.lineTo(cxp,cyp+hh+depth);ctx.lineTo(cxp-hw,cyp+depth);ctx.closePath();ctx.fill();
-    ctx.fillStyle=d.r;
-    ctx.beginPath();ctx.moveTo(cxp+hw,cyp);ctx.lineTo(cxp,cyp+hh);ctx.lineTo(cxp,cyp+hh+depth);ctx.lineTo(cxp+hw,cyp+depth);ctx.closePath();ctx.fill();
-    // top face
-    ctx.fillStyle=d.top;dia(cxp,cyp,hw,hh);ctx.fill();
-    ctx.strokeStyle='rgba(0,0,0,.10)';ctx.lineWidth=1;ctx.stroke();
-    // sea shimmer
-    if(!d.land&&c.t!=='deep'){
-      ctx.globalAlpha=.18+.14*Math.sin(now/430+(c.x-c.y)*.9);
-      ctx.fillStyle='#bff3ff';dia(cxp,cyp,hw*.45,hh*.45);ctx.fill();ctx.globalAlpha=1;
-    }
-    // hover
-    if(hover===c){
-      const ok=canBuild(c,G.tool).ok;
-      ctx.fillStyle=ok?'rgba(127,209,193,.42)':'rgba(232,80,58,.42)';
-      dia(cxp,cyp,hw,hh);ctx.fill();
-      ctx.strokeStyle=ok?'#7FD1C1':'#E8503A';ctx.lineWidth=2.4;ctx.stroke();
-    }
-  }
-
-  // decor + buildings (same order)
-  const propMap={};
-  for(const p of props) (propMap[p.y*MW+p.x]=propMap[p.y*MW+p.x]||[]).push(p);
-
-  ctx.save();
+  /* ---- ground ---- */
+  const hw=TW/2*cam.s, hh=TH/2*cam.s, base=8*cam.s;
+  const vis=[];
   for(const c of order){
     const p=iso(c.x,c.y), z=zOf(c)*cam.s;
-    const cxp=p.x, cyp=p.y+TH/2*cam.s-z;
-    if(cxp<-110||cxp>W+110||cyp<-140||cyp>H+120) continue;
-    ctx.save();ctx.translate(cxp,cyp);ctx.scale(cam.s,cam.s);ctx.translate(-cxp,-cyp);
+    const cx=p.x, cy=p.y+hh-z;
+    if(cx<-hw-60||cx>W+hw+60||cy<-90||cy>H+140) continue;
+    vis.push(c); c._x=cx; c._y=cy;
+    const depth=(z>0?z:0)+base;
+    // side faces, but only the ones the tile in front does not already cover
+    if(c.needL){
+      ctx.fillStyle=c.kL;
+      ctx.beginPath();ctx.moveTo(cx-hw,cy);ctx.lineTo(cx,cy+hh);ctx.lineTo(cx,cy+hh+depth);ctx.lineTo(cx-hw,cy+depth);ctx.closePath();ctx.fill();
+    }
+    if(c.needR){
+      ctx.fillStyle=c.kR;
+      ctx.beginPath();ctx.moveTo(cx+hw,cy);ctx.lineTo(cx,cy+hh);ctx.lineTo(cx,cy+hh+depth);ctx.lineTo(cx+hw,cy+depth);ctx.closePath();ctx.fill();
+    }
+    if(c.wave){
+      const ph=now/1150+(c.x-c.y)*.42+(c.x+c.y)*.17;
+      const w=(Math.sin(ph)+Math.sin(ph*1.63+1.3))*.5;       // two periods, so it never tiles
+      ctx.fillStyle=c.wave[clamp(Math.round((w+1)*4.5),0,9)];
+    }else ctx.fillStyle=c.kTop;
+    dia(cx,cy,hw+.6,hh+.35);ctx.fill();     // slight overlap hides hairline seams
+  }
+
+  /* ---- surf along the shore, and a glitter path under the sun ---- */
+  ctx.save();
+  for(const c of vis){
+    if(!c.shore) continue;
+    const cx=c._x, cy=c._y;
+    ctx.globalAlpha=(.20+.20*Math.sin(now/640+(c.x+c.y)*.85))*(.35+.65*L.day);
+    ctx.fillStyle='#eafcff';
+    dia(cx,cy,hw*.94,hh*.94);ctx.fill();
+  }
+  if(L.isDay){
+    for(const c of vis){
+      if(!c.wave) continue;
+      const cx=c._x, cy=c._y;
+      const gl=Math.max(0,1-Math.abs(cx-sunX)/(W*.30))*L.above;
+      if(gl<=.03) continue;
+      ctx.globalAlpha=gl*.34*(.30+.70*Math.abs(Math.sin(now/380+(c.x+c.y)*.9)));
+      ctx.fillStyle='#fff6d2';
+      dia(cx,cy,hw*.30,hh*.30);ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  /* ---- drifting cloud shadows: makes G.cloud (which already cuts solar) visible ---- */
+  if(L.isDay&&G.cloud>.06){
+    ctx.save();
+    for(let i=0;i<3;i++){
+      const t2=now/(11000+i*3900)+i*2.1;
+      const px=(((t2%1.9)/1.9)*1.5-.25)*W, py=H*(.40+i*.13)+Math.sin(t2*2)*18;
+      const rx=W*(.30+i*.07);
+      const cg=ctx.createRadialGradient(px,py,0,px,py,rx);
+      const a=(clamp(G.cloud,0,1)*.26*L.day).toFixed(3);
+      cg.addColorStop(0,'rgba(8,32,50,'+a+')');
+      cg.addColorStop(.6,'rgba(8,32,50,'+(a*.55).toFixed(3)+')');
+      cg.addColorStop(1,'rgba(8,32,50,0)');
+      ctx.fillStyle=cg;
+      ctx.beginPath();ctx.ellipse(px,py,rx,rx*.36,0,0,7);ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ---- cast shadows, then decor and buildings ---- */
+  const propMap={};
+  for(const q of props) (propMap[q.y*MW+q.x]=propMap[q.y*MW+q.x]||[]).push(q);
+
+  if(L.shA>0){
+    ctx.save();
+    ctx.globalAlpha=L.shA;
+    ctx.fillStyle='#08202e';
+    for(const c of vis){
+      const tall=c.b?(c.b.k==='wind'?26:c.b.k==='village'?15:c.b.k==='diesel'?18:8)
+                    :(propMap[c.y*MW+c.x]?9:0);
+      if(!tall) continue;
+      const len=tall*L.shLen*cam.s*.42;
+      const dx=L.shDir*len, dy=len*.30;
+      ctx.beginPath();
+      ctx.ellipse(c._x+dx*.5, c._y+dy*.5,
+                  hw*.46+Math.abs(dx)*.5, hh*.54,
+                  Math.atan2(dy,dx)*.30, 0, 7);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  ctx=litCtx;                         // everything below picks up the light
+  ctx.save();
+  for(const c of vis){
+    const cx=c._x, cy=c._y;
+    ctx.save();ctx.translate(cx,cy);ctx.scale(cam.s,cam.s);ctx.translate(-cx,-cy);
     const pr=propMap[c.y*MW+c.x];
     if(pr&&!c.b) for(const q of pr){
-      if(q.k==='palm') drawPalm(cxp+q.o,cyp+2,q.s,q.x+q.y);
-      else if(q.k==='rock') drawRock(cxp+q.o,cyp+2,q.s);
-      else if(q.k==='cane') drawCane(cxp,cyp+2);
+      if(q.k==='palm') drawPalm(cx+q.o,cy+2,q.s,q.x+q.y);
+      else if(q.k==='rock') drawRock(cx+q.o,cy+2,q.s);
+      else if(q.k==='cane') drawCane(cx,cy+2);
     }
     if(c.b){
       const b=c.b;
-      if(b.k==='village') drawVillage(cxp,cyp,b);
-      else if(b.k==='diesel') drawDiesel(cxp,cyp,b);
-      else if(b.k==='solar') drawSolar(cxp,cyp,b);
-      else if(b.k==='wind') drawWind(cxp,cyp,b);
-      else if(b.k==='batt') drawBatt(cxp,cyp,b);
-      else if(b.k==='tree') drawPalm(cxp,cyp+2,1.1,c.x+c.y);
+      // buildings pop in with a little overshoot when first placed
+      if(b.grow!==undefined&&b.grow<1){
+        b.grow=Math.min(1,b.grow+DT*3.4);
+        const e=1+Math.sin(b.grow*Math.PI)*.28;
+        ctx.translate(cx,cy);ctx.scale(e,e);ctx.translate(-cx,-cy);
+      }
+      if(b.k==='village') drawVillage(cx,cy,b);
+      else if(b.k==='diesel') drawDiesel(cx,cy,b);
+      else if(b.k==='solar') drawSolar(cx,cy,b);
+      else if(b.k==='wind') drawWind(cx,cy,b);
+      else if(b.k==='batt') drawBatt(cx,cy,b);
+      else if(b.k==='tree') drawPalm(cx,cy+2,1.1,c.x+c.y);
     }
     ctx.restore();
   }
   ctx.restore();
+  ctx=rawCtx;
 
-  // day/night tint
-  const t=tint();
-  ctx.globalCompositeOperation='source-over';
-  ctx.fillStyle=`rgba(${t.col[0]},${t.col[1]},${t.col[2]},${t.a})`;
-  ctx.fillRect(0,0,W,H);
+  /* ---- hover marker on top of everything it belongs to ---- */
+  if(hover&&hover._x!==undefined){
+    const ok=canBuild(hover,G.tool).ok;
+    ctx.save();
+    ctx.globalAlpha=.55+.20*Math.sin(now/220);
+    ctx.fillStyle=ok?'rgba(127,209,193,.42)':'rgba(232,80,58,.42)';
+    dia(hover._x,hover._y,hw,hh);ctx.fill();
+    ctx.strokeStyle=ok?'#7FD1C1':'#E8503A';ctx.lineWidth=2.4;ctx.stroke();
+    ctx.restore();
+  }
 
-  // rain
+  /* ---- rain ---- */
   if(G.storm>0){
     ctx.strokeStyle='rgba(180,220,255,.35)';ctx.lineWidth=1.2;
+    ctx.beginPath();
     for(let i=0;i<90;i++){
       const x=(i*173+now*.9)%W, y=(i*97+now*1.6)%H;
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-5,y+13);ctx.stroke();
+      ctx.moveTo(x,y);ctx.lineTo(x-5,y+13);
     }
+    ctx.stroke();
   }
+
   drawFx(DT);
-  // wind gauge
+
+  /* ---- vignette ---- */
+  const vg=ctx.createRadialGradient(W*.5,H*.5,Math.min(W,H)*.42,W*.5,H*.5,Math.max(W,H)*.78);
+  vg.addColorStop(0,'rgba(0,0,0,0)');
+  vg.addColorStop(1,'rgba(2,10,18,'+(.30+(1-L.day)*.16).toFixed(3)+')');
+  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+
   drawWindGauge();
 }
 function drawWindGauge(){
@@ -856,7 +1213,7 @@ function drawWindGauge(){
   ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=2;ctx.stroke();
   ctx.strokeStyle='#7FD1C1';ctx.lineWidth=3;ctx.lineCap='round';
   ctx.beginPath();ctx.arc(x,y,16,-Math.PI/2,-Math.PI/2+clamp(G.wind,0,1.2)/1.2*Math.PI*2);ctx.stroke();
-  ctx.fillStyle='#F2E3C2';ctx.font='700 9px Archivo';ctx.textAlign='center';
+  ctx.fillStyle='#F2E3C2';ctx.font='700 9px system-ui,-apple-system,sans-serif';ctx.textAlign='center';
   ctx.fillText('💨',x,y-1);
   ctx.fillText(Math.round(G.wind*100)+'%',x,y+11);
   ctx.restore();
@@ -950,11 +1307,18 @@ cv.addEventListener('touchmove',e=>{
 cv.addEventListener('touchend',e=>{ if(e.touches.length<2) pinch=null; });
 const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 function zoom(f,px=W/2,py=H/2){
-  const ns=clamp(cam.s*f,.42,2.1), k=ns/cam.s;
-  cam.x=px-(px-cam.x)*k; cam.y=py-(py-cam.y)*k; cam.s=ns;
+  cam.ts=clamp((cam.ts||cam.s)*f,.30,2.2); cam.zx=px; cam.zy=py;
+}
+// eased toward the target each frame, anchored on the point the player grabbed
+function zoomTick(dt){
+  if(cam.ts===undefined) return;
+  if(Math.abs(cam.ts-cam.s)<1e-4){ cam.s=cam.ts; return; }
+  const ns=lerp(cam.s,cam.ts,Math.min(1,dt*13)), k=ns/cam.s;
+  cam.x=cam.zx-(cam.zx-cam.x)*k; cam.y=cam.zy-(cam.zy-cam.y)*k; cam.s=ns;
 }
 $('zin').onclick=()=>zoom(1.2);
 $('zout').onclick=()=>zoom(1/1.2);
+$('mute').onclick=()=>setMuted(SND.on);
 addEventListener('keydown',e=>{
   const m={'1':'solar','2':'wind','3':'batt','4':'tree','5':'sell'};
   if(m[e.key]){G.tool=m[e.key];buildDock();}
@@ -983,7 +1347,11 @@ function intro(){
     <p style="color:var(--mint)"><b>Goal:</b> ${endless?'No target — survive and beat your record ('+G.endlessBest+' days).':'Happiness '+ch.targetHappy+'% · Green '+Math.round(ch.targetGreen*100)+'% · Diesel ≤ '+ch.maxDiesels}</p>
     <button class="go" id="btnGo">${endless?'Keep Shining':'Light Up '+ch.name}</button>`;
   $('modal').classList.remove('hide');
-  $('btnGo').onclick=()=>{ $('modal').classList.add('hide'); G.started=true; beep(660,.1,'sine'); setTimeout(()=>beep(880,.12,'sine'),90); };
+  $('btnGo').onclick=()=>{
+    $('modal').classList.add('hide'); G.started=true;
+    audioInit();                                   // iOS only allows this from a gesture
+    beep(660,.1,'sine'); setTimeout(()=>beep(880,.12,'sine'),90);
+  };
 }
 function chapterComplete(){
   let pop=0;for(const v of G.villages)pop+=v.pop;
@@ -1030,9 +1398,13 @@ function campaignComplete(){
 
 /* ---------- loop ---------- */
 let last=0;
+let audioT=0;
 function loop(t){
   now=t; const dt=Math.min(.05,(t-last)/1000); last=t; DT=dt;
+  zoomTick(dt);
   if(G.started&&!document.hidden) tickHour(dt*1.2); // 1 game day ~ 20 sec
+  audioT-=dt;
+  if(audioT<=0&&G.started&&!document.hidden){ audioT=.12; audioTick(); }
   render(); hud();
   requestAnimationFrame(loop);
 }
@@ -1050,7 +1422,9 @@ addEventListener('resize',()=>{
   resize();
   cam.x=W/2-a*cam.s; cam.y=H/2-b*cam.s;
 });
-resize(); loadProgress(); newGame(); buildDock(); centerCam(); intro();
+resize(); loadProgress(); newGame(); buildDock(); centerCam();
+try{ if(localStorage.getItem('soldecuba.muted')==='1'){ SND.on=false; $('mute').textContent='🔇'; } }catch(e){}
+intro();
 requestAnimationFrame(loop);
 })();
 </script>
