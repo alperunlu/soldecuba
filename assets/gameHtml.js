@@ -63,9 +63,12 @@ canvas{display:block;position:fixed;inset:0;}
 /* ---------- bottom ---------- */
 #bottom{margin-top:auto;padding:0 8px 8px;pointer-events:auto;}
 #tip{font-size:10.5px;opacity:.75;text-align:center;margin-bottom:6px;min-height:13px;font-weight:600;}
+#dockwrap{position:relative}
+#dockwrap:after{content:'';position:absolute;right:0;top:0;bottom:0;width:26px;pointer-events:none;
+  background:linear-gradient(90deg,#101E2700,#101E27cc);border-radius:0 10px 10px 0}
 #dock{display:flex;gap:6px;overflow-x:auto;padding:2px;scrollbar-width:none;}
 #dock::-webkit-scrollbar{display:none}
-.card{flex:1 1 0;min-width:0;max-width:96px;background:linear-gradient(180deg,#1c333fdd,#0e1b23ee);
+.card{flex:0 0 auto;width:70px;background:linear-gradient(180deg,#1c333fdd,#0e1b23ee);
   border:2px solid var(--line);border-radius:10px;padding:6px 5px;text-align:center;
   transition:transform .1s,border-color .15s;cursor:pointer;}
 .card:active{transform:scale(.94)}
@@ -85,6 +88,27 @@ canvas{display:block;position:fixed;inset:0;}
   background:#101E27cc;color:var(--sand);font-size:16px;font-family:var(--font);font-weight:900;backdrop-filter:blur(4px);}
 
 /* ---------- modal ---------- */
+/* building panel: a bottom sheet, so the island stays visible behind it */
+#info{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:0 8px
+  calc(8px + env(safe-area-inset-bottom));pointer-events:auto;}
+#info.hide{display:none}
+.ipanel{background:linear-gradient(180deg,#16293f,#0d1a23);border:2px solid var(--line);
+  border-radius:14px;padding:11px 12px 12px;max-width:440px;margin:0 auto;
+  box-shadow:0 -8px 28px #0007;}
+.ihead{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.ihead span{font-family:var(--font);font-weight:900;font-size:15px;letter-spacing:.02em;flex:1}
+.ihead button{width:28px;height:28px;flex:0 0 auto;border-radius:8px;border:2px solid var(--line);
+  background:#0b161e;color:var(--sand);font-size:16px;line-height:1;font-family:var(--font)}
+#ibody{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:11.5px;margin-bottom:10px}
+#ibody div{display:flex;gap:5px;align-items:baseline}
+#ibody b{color:var(--sun);font-variant-numeric:tabular-nums}
+#ibody i{font-style:normal;opacity:.6;text-transform:uppercase;letter-spacing:.08em;font-size:8.5px}
+#iacts{display:flex;gap:7px}
+#iacts button{flex:1;padding:10px 6px;border:0;border-radius:10px;font-family:var(--font);
+  font-weight:900;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#08131a}
+#iacts button:disabled{opacity:.4}
+#iacts .up{background:var(--mint)} #iacts .kill{background:var(--coral);color:#fff}
+
 #modal{position:fixed;inset:0;background:#050d12e8;display:flex;align-items:center;justify-content:center;
   padding:18px;pointer-events:auto;z-index:5;}
 #modal.hide{display:none}
@@ -97,6 +121,18 @@ canvas{display:block;position:fixed;inset:0;}
 .sheet p{font-size:12.5px;line-height:1.55;opacity:.85;margin:10px 0}
 .sheet ul{text-align:left;font-size:12px;line-height:1.6;padding-left:16px;margin:10px 0;opacity:.9}
 .sheet b{color:var(--sun)}
+.chapters{display:flex;flex-direction:column;gap:7px;margin:12px 0 4px}
+.chapters button{display:flex;align-items:center;gap:9px;width:100%;padding:10px 11px;text-align:left;
+  border:2px solid var(--line);border-radius:11px;background:#152836;color:var(--sand);font-family:var(--font)}
+.chapters button:disabled{opacity:.38}
+.chapters .no{flex:0 0 22px;height:22px;border-radius:7px;background:#0b161e;display:flex;
+  align-items:center;justify-content:center;font-weight:900;font-size:11px;color:var(--sun)}
+.chapters .tx{flex:1;min-width:0}
+.chapters .tx b{display:block;font-size:12.5px;color:var(--sand);font-weight:800}
+.chapters .tx i{font-style:normal;font-size:9.5px;opacity:.6;letter-spacing:.05em}
+.menu{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.menu .go{margin-top:0}
+.menu .alt{background:#2b4457}
 .go{margin-top:14px;width:100%;padding:13px;border:0;border-radius:11px;background:var(--coral);
   color:#fff;font-family:var(--font);font-weight:900;font-size:15px;letter-spacing:.06em;text-transform:uppercase;}
 .go:active{transform:scale(.97)}
@@ -125,13 +161,22 @@ canvas{display:block;position:fixed;inset:0;}
 
   <div id="bottom">
     <div id="tip"></div>
-    <div id="dock"></div>
+    <div id="dockwrap"><div id="dock"></div></div>
   </div>
 </div>
 
 <div id="zoom">
   <button id="mute" aria-label="Sound">🔊</button>
+  <button id="help" aria-label="How to play">?</button>
   <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
+</div>
+
+<div id="info" class="hide">
+  <div class="ipanel">
+    <div class="ihead"><span id="ititle"></span><button id="iclose" aria-label="Close">×</button></div>
+    <div id="ibody"></div>
+    <div id="iacts"></div>
+  </div>
 </div>
 
 <div id="modal">
@@ -226,12 +271,31 @@ const land=c=>c&&T[c.t].land>0;
 
 /* ---------- buildings ---------- */
 const DEFS={
-  solar :{nm:'Solar',   sub:'Panel',   cost:130, c:'#f0b429', peak:4,  info:'Produces by day. +15% on sand (no shade), +10% on hills.'},
-  wind  :{nm:'Wind',    sub:'Turbine', cost:245, c:'#7FD1C1', peak:7,  info:'+30% on coast, +35% on hills/mountains. Adjacent turbines reduce each other.'},
-  batt  :{nm:'Battery', sub:'Storage', cost:200, c:'#9BD3E8', cap:45,  info:'Stores surplus by day, feeds cities at night.'},
-  tree  :{nm:'Palm',    sub:'Park',    cost:45,  c:'#2E7D32', peak:0,  info:'Absorbs pollution, makes people happy.'},
-  sell  :{nm:'Demolish',sub:'50% refund',cost:0, c:'#E8503A', info:'Removes a building. Tearing down a diesel plant makes people very happy.'},
+  solar :{nm:'Solar',   sub:'Panel',    cost:130, c:'#f0b429', peak:4,   unlock:0,
+          info:'Produces by day. +15% on sand (no shade), +10% on hills.'},
+  wind  :{nm:'Wind',    sub:'Turbine',  cost:245, c:'#7FD1C1', peak:7,   unlock:0,
+          info:'+30% on coast, +35% on hills/mountains. Adjacent turbines reduce each other.'},
+  batt  :{nm:'Battery', sub:'Storage',  cost:200, c:'#9BD3E8', cap:45, rate:9, unlock:0,
+          info:'Stores surplus by day, feeds cities at night.'},
+  tree  :{nm:'Palm',    sub:'Park',     cost:45,  c:'#2E7D32', peak:0,   unlock:0,
+          info:'Absorbs pollution, makes people happy.'},
+  bio   :{nm:'Biogás',  sub:'Cane',     cost:290, c:'#A8C93F', peak:3.4, unlock:1,
+          info:'Burns cane waste, so it runs day and night — but it does smoke a little.'},
+  hydro :{nm:'Reservoir',sub:'Pumped',  cost:520, c:'#6FB7D6', cap:180, rate:26, unlock:2,
+          info:'A reservoir up on the heights. One holds what several batteries do.'},
+  offsh :{nm:'Offshore',sub:'Sea wind', cost:430, c:'#4FD1E8', peak:11,  unlock:3,
+          info:'Built out in the shallows, where the wind never drops.'},
 };
+// Level 1 is what you build; 2 and 3 are bought later on the building itself.
+const LVLMUL=[1,1.42,1.86];
+const LVLCOST=[0,.80,1.30];
+const MAXLVL=3;
+const lvlOf=b=>LVLMUL[(b.lvl||1)-1];
+const upCost=b=>Math.round(DEFS[b.k].cost*LVLCOST[b.lvl||1]);
+// Batteries and reservoirs both store, and both scale with their level.
+function battCap(){ let c=0; for(const b of G.builds) if(b.k==='batt'||b.k==='hydro') c+=DEFS[b.k].cap*lvlOf(b); return c; }
+function battRate(){ let r=0; for(const b of G.builds) if(b.k==='batt'||b.k==='hydro') r+=DEFS[b.k].rate*lvlOf(b); return r; }
+
 const NAMES=['La Habana','Viñales','Trinidad','Cienfuegos','Santiago','Varadero','Baracoa','Camagüey','Holguín','Matanzas','Remedios','Gibara'];
 
 /* ---------- chapters ---------- */
@@ -264,6 +328,7 @@ const G={
   nameI:0, blackout:0,
   chapter:0, chapterUnlocked:0, mode:'campaign', campaignDone:false,
   endlessScore:0, endlessBest:0,
+  paused:false, eventCd:4, seen:[], debt:0, debtDays:0, freeFuel:0, cheapCane:0, capNow:0,
 };
 
 function loadProgress(){
@@ -335,6 +400,7 @@ function newGame(){
   G.peso=ch.startPeso;G.hour=6;G.day=1;G.happy=50;G.pollution=0;G.battery=0;
   G.villages=[];G.diesels=[];G.builds=[];G.nameI=0;G.won=false;G.blackout=0;
   G.dayGreen={g:0,t:0};G.greenDay=0;G.storm=0;G.stormNext=rnd(90,150)*curMods().stormMul;
+  G.paused=false;G.eventCd=4;G.seen=[];G.debt=0;G.debtDays=0;G.freeFuel=0;G.cheapCane=0;
   for(let i=0;i<ch.startVillages;i++) spawnVillage();
   for(let i=0;i<ch.startDiesels;i++) spawnDiesel();
   centerCam();
@@ -386,16 +452,19 @@ function zOf(c){
 /* ---------- placement rules ---------- */
 function canBuild(c,tool){
   if(!c) return {ok:false,why:'—'};
-  if(tool==='sell'){
-    if(!c.b) return {ok:false,why:'No building here'};
-    if(c.b.k==='village') return {ok:false,why:"Can't demolish a city!"};
-    return {ok:true,why:c.b.k==='diesel'?'Shut down diesel':'Demolish for 50% refund'};
-  }
-  if(!land(c)) return {ok:false,why:"Can't build on water"};
-  if(c.b) return {ok:false,why:'Occupied'};
-  if(tool!=='tree'&&(c.t==='jung')) return {ok:false,why:"Don't touch the jungle"};
-  if(tool==='tree'&&(c.t==='mount'||c.t==='hill')) return {ok:false,why:"Palm won't grow here"};
   const d=DEFS[tool];
+  if(!d) return {ok:false,why:'—'};
+  if(d.unlock>G.chapter) return {ok:false,why:'Unlocks in a later chapter'};
+  if(c.b) return {ok:false,why:'Occupied'};
+  if(tool==='offsh'){
+    if(land(c)) return {ok:false,why:'Offshore turbines go in the water'};
+    if(c.t==='deep') return {ok:false,why:'Too deep out here'};
+  }else{
+    if(!land(c)) return {ok:false,why:"Can't build on water"};
+    if(tool!=='tree'&&c.t==='jung') return {ok:false,why:"Don't touch the jungle"};
+    if(tool==='tree'&&(c.t==='mount'||c.t==='hill')) return {ok:false,why:"Palm won't grow here"};
+    if(tool==='hydro'&&c.t!=='hill'&&c.t!=='mount') return {ok:false,why:'A reservoir needs high ground'};
+  }
   if(G.peso<d.cost) return {ok:false,why:'Not enough pesos'};
   return {ok:true,why:''};
 }
@@ -419,34 +488,48 @@ function windFactor(c){
   return clamp(f,.35,1.7);
 }
 function build(c){
+  if(c&&c.b){ openInfo(c); return; }        // tapping a building opens its panel
   const t=G.tool, chk=canBuild(c,t);
   if(!chk.ok){ toast(chk.why||'Not allowed','#E8503A'); beep(160,.06); return; }
-  if(t==='sell'){
-    const wasD=c.b.k==='diesel';
-    if(wasD){
-      G.diesels=G.diesels.filter(d=>d!==c.b);
-      G.happy=clamp(G.happy+7,0,100);
-      toast('Diesel plant shut down! Air is clearing 🌬️','#7FD1C1');
-      burst(c,'🎉',7);
-    }else{
-      G.peso+=Math.round(DEFS[c.b.k].cost*.5);
-      G.builds=G.builds.filter(b=>b!==c.b);
-      popup(c,'+'+Math.round(DEFS[c.b.k].cost*.5)+'₱','#FFC847');
-      dust(c,9,'#a89a80');
-      toast('Demolished, half refunded','#FFC847');
-    }
-    c.b=null; beep(300,.05); render(); return;
-  }
   const d=DEFS[t];
   G.peso-=d.cost;
-  const b={x:c.x,y:c.y,k:t,spin:rnd(0,6.3),out:0,eff:t==='wind'?windFactor(c):t==='solar'?solarFactor(c):1,age:0,grow:0};
+  const b={x:c.x,y:c.y,k:t,lvl:1,spin:rnd(0,6.3),out:0,age:0,grow:0,
+           eff:(t==='wind'||t==='offsh')?windFactor(c):t==='solar'?solarFactor(c):1};
   c.b=b; G.builds.push(b);
   sfxPlace();
-  ring(c, DEFS[t].c); dust(c,7);
-  burst(c, t==='wind'?'💨':t==='solar'?'☀️':t==='batt'?'🔋':'🌴',3);
-  if(t==='wind'&&b.eff>1.35) toast('Great wind spot! +%'+Math.round((b.eff-1)*100),'#7FD1C1');
+  ring(c, d.c); dust(c,7);
+  burst(c, (t==='wind'||t==='offsh')?'💨':t==='solar'?'☀️':t==='batt'?'🔋':t==='hydro'?'💧':t==='bio'?'🌾':'🌴',3);
+  if((t==='wind'||t==='offsh')&&b.eff>1.35) toast('Great wind spot! +%'+Math.round((b.eff-1)*100),'#7FD1C1');
   if(t==='solar'&&b.eff>1.2) toast('Sunny spot! +%'+Math.round((b.eff-1)*100),'#FFC847');
   render();
+}
+function upgradeBuilding(c){
+  const b=c.b; if(!b) return;
+  const lv=b.lvl||1;
+  if(lv>=MAXLVL){ toast('Already at full capacity','#FFC847'); return; }
+  const cost=upCost(b);
+  if(G.peso<cost){ toast('Not enough pesos','#E8503A'); beep(160,.06); return; }
+  G.peso-=cost; b.lvl=lv+1; b.grow=0;
+  sfxPlace(); ring(c,DEFS[b.k].c); dust(c,6);
+  popup(c,'Lv '+b.lvl,DEFS[b.k].c);
+  openInfo(c);
+}
+function demolish(c){
+  const b=c.b; if(!b) return;
+  if(b.k==='village'){ toast("Can't demolish a city!",'#E8503A'); return; }
+  if(b.k==='diesel'){
+    G.diesels=G.diesels.filter(d=>d!==b);
+    G.happy=clamp(G.happy+7,0,100);
+    toast('Diesel plant shut down! Air is clearing 🌬️','#7FD1C1');
+    burst(c,'🎉',7);
+  }else{
+    const back=Math.round(DEFS[b.k].cost*.5*(b.lvl||1));
+    G.peso+=back;
+    G.builds=G.builds.filter(x=>x!==b);
+    popup(c,'+'+back+'₱','#FFC847'); dust(c,9,'#a89a80');
+    toast('Demolished, half refunded','#FFC847');
+  }
+  c.b=null; beep(300,.05); closeInfo(); render();
 }
 
 /* ---------- simulation ---------- */
@@ -468,18 +551,22 @@ function tickHour(dt){
     G.shake=1;
     toast('⚠️ HURRICANE INCOMING — turbines stopped!','#E8503A','#3a0f0f'); beep(90,.3); }
   if(G.storm>0){ G.storm-=dt; G.wind=1.6; if(G.storm<=0) toast('Storm cleared ☀️','#7FD1C1'); }
+  if(G.braced>0) G.braced-=dt/24;
   G.shake=Math.max(0,(G.shake||0)-dt*.55);
 
   const sun=sunNow();
   // production
-  let prod=0;
+  let prod=0, bioOut=0;
   for(const b of G.builds){
-    if(b.k==='solar'){ b.out=DEFS.solar.peak*b.eff*sun; prod+=b.out; }
-    else if(b.k==='wind'){
-      const w=G.storm>0?0:clamp((G.wind-.08)*1.15,0,1);
-      b.out=DEFS.wind.peak*b.eff*w; prod+=b.out;
-      b.spin+=(b.out/DEFS.wind.peak)*dt*22;
-    } else b.out=0;
+    const m=lvlOf(b);
+    if(b.k==='solar'){ b.out=DEFS.solar.peak*b.eff*sun*m; prod+=b.out; }
+    else if(b.k==='wind'||b.k==='offsh'){
+      const w=G.storm>0?(G.braced>0?.45:0):clamp((G.wind-.08)*1.15,0,1);
+      b.out=DEFS[b.k].peak*b.eff*w*m; prod+=b.out;
+      b.spin+=(b.out/DEFS[b.k].peak)*dt*22;
+    }
+    else if(b.k==='bio'){ b.out=DEFS.bio.peak*m*(G.cheapCane>0?1.35:1); prod+=b.out; bioOut+=b.out; }
+    else b.out=0;
   }
   // demand
   let pop=0; for(const v of G.villages) pop+=v.pop;
@@ -487,8 +574,8 @@ function tickHour(dt){
   const dem=pop*.42*nightMul*curMods().demandMul + (G.storm>0?pop*.05:0);
   G.prod=prod; G.dem=dem;
 
-  const cap=G.builds.filter(b=>b.k==='batt').length*DEFS.batt.cap;
-  const rate=G.builds.filter(b=>b.k==='batt').length*9;
+  const cap=battCap(), rate=battRate();
+  G.capNow=cap;
   let net=prod-dem, greenUsed=Math.min(prod,dem), diesel=0;
 
   if(net>0){ // store surplus
@@ -507,8 +594,9 @@ function tickHour(dt){
   let short=diesel-dUsed;
   let left=dUsed;
   for(const d of G.diesels){ d.mw=Math.min(16,left); left-=d.mw; d.smoke+=d.mw*dt*.1; }
-  G.peso-=dUsed*.15*dt;
-  G.pollution=clamp(G.pollution+dUsed*.05*dt - G.pollution*.012*dt - treeCount()*.02*dt,0,100);
+  G.peso-=(G.freeFuel>0?0:dUsed*.15*dt);        // the tanker deal covers the fuel bill
+  // biogas is green on the ledger but it still smokes
+  G.pollution=clamp(G.pollution+dUsed*.05*dt + bioOut*.014*dt - G.pollution*.012*dt - treeCount()*.02*dt,0,100);
 
   // blackout
   G.blackout=lerp(G.blackout, dem>0?clamp(short/dem,0,1):0, dt*.6);
@@ -565,7 +653,123 @@ function endOfDay(){
       toast('🏆 New record: '+G.endlessBest+' days!','#FFC847');
     }
   }
+  if(G.freeFuel>0){ G.freeFuel--; if(!G.freeFuel) toast('The tanker deal has run out','#E8503A'); }
+  if(G.cheapCane>0) G.cheapCane--;
+  if(G.debtDays>0){
+    G.peso-=G.debt; G.debtDays--;
+    if(!G.debtDays){ G.debt=0; toast('Loan repaid in full','#7FD1C1'); }
+  }
+  tryEvent();
   G.dayGreen={g:0,t:0};
+}
+
+/* ---------- events ---------- */
+/* Every choice costs something. None of them can end a run: the tone is
+   pressure, not failure. */
+const EVENTS=[
+  {id:'tanker', weight:3,
+   when:g=>g.day>=4 && (g.blackout>.10 || g.diesels.length>0),
+   title:'A tanker off Havana',
+   body:'An American energy broker has anchored a fuel tanker in the bay. Thirty days '
+       +'of diesel, he says, at a price that is barely a price at all. His people would '
+       +'like to be helpful. They would also like a say in what you build next.',
+   a:{label:'Take the fuel', apply:g=>{
+       g.peso+=650; g.freeFuel=30; g.happy=clamp(g.happy-4,0,100);
+       toast('The tanker unloads. The stacks are smoking again 🛢️','#E8503A'); }},
+   b:{label:'Send him back', apply:g=>{
+       g.happy=clamp(g.happy-7,0,100);
+       toast('The tanker leaves. The lights stay low for a while.','#9BD3E8'); }}},
+
+  {id:'harvest', weight:2,
+   when:g=>g.day>=6,
+   title:'The cane harvest is in',
+   body:'The mills are buried in bagasse. It can be trucked to the burners, or it can '
+       +'be sold to the co-operatives, who will pay cash today.',
+   a:{label:'Burn it for power', apply:g=>{
+       g.cheapCane=12;
+       toast('Cane waste heading to the burners 🌾','#A8C93F'); }},
+   b:{label:'Sell the surplus', apply:g=>{
+       g.peso+=420;
+       toast('Bagasse sold — +420 ₱','#FFC847'); }}},
+
+  {id:'blackout', weight:2,
+   when:g=>g.villages.length>=3 && g.blackout>.06,
+   title:'Not enough to go around',
+   body:'Tonight there is less power than there are people who want it. The capital '
+       +'has the factories and the hospitals. The small towns have everybody else.',
+   a:{label:'Feed the capital', apply:g=>{
+       g.peso+=180; g.happy=clamp(g.happy-6,0,100);
+       toast('The capital stays lit. The countryside notices.','#E8503A'); }},
+   b:{label:'Share it evenly', apply:g=>{
+       g.happy=clamp(g.happy-2,0,100); g.peso-=120;
+       toast('Everyone gets a little less, and nobody is singled out.','#7FD1C1'); }}},
+
+  {id:'loan', weight:2,
+   when:g=>g.peso<420 && g.day>=5 && !g.debt,
+   title:'A line of credit',
+   body:'A development bank will advance you 900 pesos against next season. '
+       +'Repayment starts immediately and does not care what the weather does.',
+   a:{label:'Take the loan', apply:g=>{
+       g.peso+=900; g.debt=110; g.debtDays=10;
+       toast('900 ₱ advanced — repayments begin tomorrow','#FFC847'); }},
+   b:{label:'Manage without', apply:g=>{
+       g.happy=clamp(g.happy+2,0,100);
+       toast('No debt. Tighter, but yours.','#7FD1C1'); }}},
+
+  {id:'engineer', weight:2,
+   when:g=>g.builds.some(b=>(b.lvl||1)>1),
+   title:'Your best engineer is leaving',
+   body:'She has an offer from a firm in Mexico, and she has trained half your crew. '
+       +'You can match the money, or you can watch a station lose its tuning.',
+   a:{label:'Match the offer', apply:g=>{
+       g.peso-=380;
+       toast('She stays. The crew stays with her.','#7FD1C1'); }},
+   b:{label:'Let her go', apply:g=>{
+       const up=g.builds.filter(b=>(b.lvl||1)>1);
+       if(up.length){ const b=pick(up); b.lvl--; toast('Without her, a station drops to Lv '+b.lvl,'#E8503A'); }
+       }}},
+
+  {id:'forecast', weight:2,
+   when:g=>g.day>=7,
+   title:'The season turns',
+   body:'The forecasters are watching a system forming to the east. Bracing the '
+       +'turbines is not cheap, and the storm may yet go somewhere else.',
+   a:{label:'Brace them now', apply:g=>{
+       g.peso-=300; g.braced=6;
+       toast('Turbines braced. Let it come.','#7FD1C1'); }},
+   b:{label:'Take the chance', apply:g=>{
+       g.stormNext=Math.min(g.stormNext,rnd(10,26));
+       toast('Nothing spent. Nothing secured.','#FFC847'); }}},
+];
+function tryEvent(){
+  if(G.paused||G.mode!=='campaign'&&G.mode!=='endless') return;
+  if(--G.eventCd>0) return;
+  const pool=EVENTS.filter(e=>!G.seen.includes(e.id)&&e.when(G));
+  const use=pool.length?pool:EVENTS.filter(e=>e.when(G));
+  if(!use.length){ G.eventCd=2; return; }
+  let total=0; for(const e of use) total+=e.weight;
+  let r=Math.random()*total, ev=use[0];
+  for(const e of use){ r-=e.weight; if(r<=0){ ev=e; break; } }
+  G.seen.push(ev.id); if(G.seen.length>3) G.seen.shift();
+  G.eventCd=ri(4,7);
+  showEvent(ev);
+}
+function showEvent(ev){
+  G.paused=true;
+  $('sheet').innerHTML=\`
+    <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
+    <h1 style="font-size:22px">\${ev.title}</h1>
+    <p>\${ev.body}</p>
+    <button class="go" id="evA">\${ev.a.label}</button>
+    <button class="go" id="evB" style="background:#2b4457;margin-top:8px">\${ev.b.label}</button>\`;
+  $('modal').classList.remove('hide');
+  const pickOne=side=>{
+    $('modal').classList.add('hide'); G.paused=false;
+    side.apply(G); beep(430,.08,'sine'); hud();
+  };
+  $('evA').onclick=()=>pickOne(ev.a);
+  $('evB').onclick=()=>pickOne(ev.b);
+  beep(300,.14,'sine');
 }
 
 /* ---------- effects ---------- */
@@ -849,6 +1053,44 @@ function drawWind(cx,cy,b){
   ctx.restore();
   ctx.fillStyle='#43505c';ctx.beginPath();ctx.arc(cx+2.5,cy-th-1.4,1.5,0,7);ctx.fill();
 }
+function drawBio(cx,cy,b){
+  shadowBlob(cx,cy,16,8);
+  ctx.fillStyle='#5f6d3a';                                   // silo body
+  ctx.beginPath();ctx.moveTo(cx-11,cy-2);ctx.lineTo(cx-11,cy-20);ctx.lineTo(cx+11,cy-20);ctx.lineTo(cx+11,cy-2);
+  ctx.lineTo(cx,cy+4);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#7d8f48';
+  ctx.beginPath();ctx.ellipse(cx,cy-20,11,4.6,0,0,7);ctx.fill();
+  ctx.fillStyle='#A8C93F';                                   // cane bundle
+  for(let i=0;i<5;i++){ const o=-8+i*4; ctx.fillRect(cx+o,cy-27-((i%2)?3:0),1.6,7); }
+  ctx.fillStyle='#3f4a26';ctx.fillRect(cx-4,cy-13,8,7);
+  if(b.out>.2){
+    for(let i=0;i<3;i++){
+      const t=((now/900)+i*.33)%1;
+      ctx.globalAlpha=(1-t)*.30;ctx.fillStyle='#c9cdbc';
+      ctx.beginPath();ctx.arc(cx+9+Math.sin(t*4+i)*3, cy-24-t*17, 1.6+t*4,0,7);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+}
+function drawHydro(cx,cy,b){
+  shadowBlob(cx,cy,19,9.5);
+  ctx.fillStyle='#4a5b63';                                   // dam wall
+  ctx.beginPath();ctx.moveTo(cx-19,cy-1);ctx.lineTo(cx,cy+7);ctx.lineTo(cx+19,cy-1);
+  ctx.lineTo(cx+19,cy-10);ctx.lineTo(cx,cy-18);ctx.lineTo(cx-19,cy-10);ctx.closePath();ctx.fill();
+  const lvl=G.capNow?clamp(G.battery/G.capNow,0,1):0;         // water rises with charge
+  ctx.fillStyle='#2f7fa6';
+  dia(cx,cy-14+ (1-lvl)*4, 15, 7.4);ctx.fill();
+  ctx.fillStyle='#59b3d6';
+  dia(cx,cy-15+ (1-lvl)*4, 15*.82, 7.4*.82);ctx.fill();
+  ctx.fillStyle='#39474e';
+  ctx.beginPath();ctx.moveTo(cx-6,cy+1);ctx.lineTo(cx+6,cy+1);ctx.lineTo(cx+4,cy+6);ctx.lineTo(cx-4,cy+6);ctx.closePath();ctx.fill();
+}
+function drawOffshore(cx,cy,b){
+  ctx.globalAlpha=.5;ctx.fillStyle='#0b3346';dia(cx,cy+3,13,6.5);ctx.fill();ctx.globalAlpha=1;
+  ctx.strokeStyle='#8fa6b4';ctx.lineWidth=2;                  // jacket legs
+  ctx.beginPath();ctx.moveTo(cx-5,cy+3);ctx.lineTo(cx-2.4,cy-7);ctx.moveTo(cx+5,cy+3);ctx.lineTo(cx+2.4,cy-7);ctx.stroke();
+  drawWind(cx,cy-7,b);
+}
 function drawBatt(cx,cy,b){
   const cap=DEFS.batt.cap, per=G.builds.filter(x=>x.k==='batt').length;
   const lvl=per?clamp(G.battery/(per*cap),0,1):0;
@@ -996,16 +1238,20 @@ function render(){
     }
     if(c.b){
       const b=c.b;
-      if(b.grow!==undefined&&b.grow<1){          // pops in with a little overshoot
+      let e=1.30;                                // stations read bigger on the tile
+      if(b.grow!==undefined&&b.grow<1){          // and pop in with a little overshoot
         b.grow=Math.min(1,b.grow+DT*3.4);
-        const e=1+Math.sin(b.grow*Math.PI)*.28;
-        ctx.translate(cxp,cyp);ctx.scale(e,e);ctx.translate(-cxp,-cyp);
+        e*=1+Math.sin(b.grow*Math.PI)*.28;
       }
+      ctx.translate(cxp,cyp);ctx.scale(e,e);ctx.translate(-cxp,-cyp);
       if(b.k==='village') drawVillage(cxp,cyp,b);
       else if(b.k==='diesel') drawDiesel(cxp,cyp,b);
       else if(b.k==='solar') drawSolar(cxp,cyp,b);
       else if(b.k==='wind') drawWind(cxp,cyp,b);
       else if(b.k==='batt') drawBatt(cxp,cyp,b);
+      else if(b.k==='bio') drawBio(cxp,cyp,b);
+      else if(b.k==='hydro') drawHydro(cxp,cyp,b);
+      else if(b.k==='offsh') drawOffshore(cxp,cyp,b);
       else if(b.k==='tree') drawPalm(cxp,cyp+2,1.1,c.x+c.y);
     }
     ctx.restore();
@@ -1060,7 +1306,7 @@ function hud(){
   $('sDay').innerHTML=G.day+'<small> '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+'</small>';
   setBar('bHap','tHap',G.happy,'HAPPINESS '+Math.round(G.happy)+'%');
   setBar('bRen','tRen',G.ren*100,'GREEN '+Math.round(G.ren*100)+'%');
-  const cap=G.builds.filter(b=>b.k==='batt').length*DEFS.batt.cap;
+  const cap=G.capNow||0;
   setBar('bBat','tBat',cap?G.battery/cap*100:0,'BATTERY '+(cap?Math.round(G.battery/cap*100):0)+'%');
   $('sDem').parentElement.style.setProperty('--v', G.dem>G.prod?'var(--coral)':'var(--mint)');
   // card locks
@@ -1069,6 +1315,7 @@ function hud(){
     if(!el)continue;
     el.classList.toggle('no', DEFS[k].cost>0 && G.peso<DEFS[k].cost);
   }
+  if(!DEFS[G.tool]) G.tool='solar';
 }
 function buildDock(){
   const d=$('dock'); d.innerHTML='';
@@ -1077,10 +1324,13 @@ function buildDock(){
     wind:'<svg viewBox="0 0 24 24"><path d="M11.2 21h1.6l-.5-11h-.6z" fill="#e9eef2"/><g stroke="#fbfdff" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M12 10V3"/><path d="M12 10l6 3.6"/><path d="M12 10L6 13.6"/></g><circle cx="12" cy="10" r="1.5" fill="#E8503A"/></svg>',
     batt:'<svg viewBox="0 0 24 24"><rect x="4" y="7" width="15" height="11" rx="2" fill="#33424e" stroke="#9BD3E8" stroke-width="1.2"/><rect x="19" y="10" width="2.5" height="5" rx="1" fill="#9BD3E8"/><path d="M12 8.5l-2.5 4.5h2.2l-.7 3.8 3.2-5h-2.2z" fill="#FFC847"/></svg>',
     tree:'<svg viewBox="0 0 24 24"><path d="M12 21c0-6 .6-9 1.4-11" stroke="#7a5230" stroke-width="2" fill="none" stroke-linecap="round"/><g stroke="#2E7D32" stroke-width="2" fill="none" stroke-linecap="round"><path d="M13.4 10C11 8 8 8.4 6 10.6"/><path d="M13.4 10C15.6 7.6 19 8 21 10.4"/><path d="M13.4 10C12.4 7 13 4.4 14.6 3"/><path d="M13.4 10c2.6.6 4 2.6 4.4 5"/></g></svg>',
-    sell:'<svg viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7z" fill="#E8503A"/><path d="M4 6h16M10 4h4" stroke="#F2E3C2" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    bio:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="7" ry="5.5" fill="#5a7a24" stroke="#A8C93F" stroke-width="1.2"/><path d="M12 11c0-4 2-6 4-7-.4 3-1.6 5-4 7z" fill="#A8C93F"/><path d="M12 11c0-3.4-1.7-5.2-3.6-6.2.4 2.6 1.4 4.5 3.6 6.2z" fill="#8fae2f"/><circle cx="9.5" cy="16" r="1" fill="#0e1b23"/></svg>',
+    hydro:'<svg viewBox="0 0 24 24"><path d="M3 9h18v3a9 4 0 0 1-18 0z" fill="#2c6f8f" stroke="#6FB7D6" stroke-width="1.2"/><ellipse cx="12" cy="9" rx="9" ry="3.4" fill="#4a9ec2"/><path d="M12 14.5l-2 4h4l-2 4z" fill="#9BD3E8"/></svg>',
+    offsh:'<svg viewBox="0 0 24 24"><path d="M2 19c2 0 2 1.4 4 1.4S8 19 10 19s2 1.4 4 1.4S16 19 18 19s2 1.4 4 1.4" stroke="#4FD1E8" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M11.3 18h1.4l-.4-9h-.6z" fill="#e9eef2"/><g stroke="#fbfdff" stroke-width="1.5" fill="none" stroke-linecap="round"><path d="M12 9V3.4"/><path d="M12 9l5 3"/><path d="M12 9l-5 3"/></g><circle cx="12" cy="9" r="1.3" fill="#E8503A"/></svg>',
   };
   for(const k in DEFS){
     const D=DEFS[k];
+    if(D.unlock>G.chapter) continue;             // still locked this chapter
     const el=document.createElement('div');
     el.className='card'+(G.tool===k?' on':'');
     el.dataset.k=k; el.style.setProperty('--c',D.c);
@@ -1098,6 +1348,45 @@ function toast(text,c='#FFC847',bg='#101E27ee'){
   el.textContent=text; $('toasts').appendChild(el);
   setTimeout(()=>{el.style.transition='opacity .4s';el.style.opacity=0;setTimeout(()=>el.remove(),400);},2600);
   while($('toasts').children.length>4) $('toasts').firstChild.remove();
+}
+
+/* ---------- building panel ---------- */
+let infoCell=null;
+function closeInfo(){ infoCell=null; $('info').classList.add('hide'); }
+function openInfo(c){
+  const b=c&&c.b; if(!b){ closeInfo(); return; }
+  infoCell=c;
+  const row=(k,v)=>'<div><i>'+k+'</i><b>'+v+'</b></div>';
+  let title='', body='', acts='';
+  if(b.k==='village'){
+    title=b.name;
+    body=row('People',fmt(b.pop))+row('Power',Math.round(b.lit*100)+'%');
+    acts='<button class="up" id="iok">Close</button>';
+  }else if(b.k==='diesel'){
+    title='Diesel plant';
+    body=row('Output',b.mw.toFixed(0)+' MW')+row('Fuel','−'+(b.mw*.15).toFixed(1)+' ₱/h')+row('Smoke','High');
+    acts='<button class="kill" id="idem">Shut it down</button>';
+  }else{
+    const D=DEFS[b.k], lv=b.lvl||1;
+    title=D.nm+'  ·  Lv '+lv;
+    body=row('Level',lv+' / '+MAXLVL);
+    if(D.peak) body+=row('Now',b.out.toFixed(1)+' MW')+row('Peak',(D.peak*lvlOf(b)).toFixed(1)+' MW');
+    if(D.cap)  body+=row('Storage',Math.round(D.cap*lvlOf(b))+' MWh');
+    if(b.eff&&b.eff!==1) body+=row('Site',(b.eff>1?'+':'')+Math.round((b.eff-1)*100)+'%');
+    const full=lv>=MAXLVL, cost=upCost(b);
+    acts='<button class="up" id="iup"'+(full?' disabled':'')+'>'+
+         (full?'Fully upgraded':'Upgrade · '+fmt(cost)+' ₱')+'</button>'+
+         '<button class="kill" id="idem">Demolish</button>';
+  }
+  $('ititle').textContent=title;
+  $('ibody').innerHTML=body;
+  $('iacts').innerHTML=acts;
+  $('info').classList.remove('hide');
+  const up=$('iup'), dem=$('idem'), okb=$('iok');
+  if(up)  up.onclick=()=>upgradeBuilding(c);
+  if(dem) dem.onclick=()=>demolish(c);
+  if(okb) okb.onclick=closeInfo;
+  $('iclose').onclick=closeInfo;
 }
 
 /* ---------- input ---------- */
@@ -1144,8 +1433,9 @@ function zoomTick(dt){
 $('zin').onclick=()=>zoom(1.2);
 $('zout').onclick=()=>zoom(1/1.2);
 $('mute').onclick=()=>setMuted(SND.on);
+$('help').onclick=()=>howTo(()=>{});
 addEventListener('keydown',e=>{
-  const m={'1':'solar','2':'wind','3':'batt','4':'tree','5':'sell'};
+  const m={'1':'solar','2':'wind','3':'batt','4':'tree','5':'bio','6':'hydro','7':'offsh'};
   if(m[e.key]){G.tool=m[e.key];buildDock();}
   const sp=28;
   if(e.key==='ArrowLeft')cam.x+=sp; if(e.key==='ArrowRight')cam.x-=sp;
@@ -1153,31 +1443,97 @@ addEventListener('keydown',e=>{
 });
 
 /* ---------- screens ---------- */
-function intro(){
+function sheetOpen(html){ $('sheet').innerHTML=html; $('modal').classList.remove('hide'); }
+const FLAG='<div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>';
+
+function mainMenu(){
+  const started=G.chapterUnlocked>0||G.campaignDone;
+  sheetOpen(FLAG+\`
+    <h1>SOL DE<br><em>CUBA</em></h1>
+    <p style="opacity:.7;margin-top:2px">Light up the island on sun and wind.</p>
+    <div class="menu">
+      <button class="go" id="mPlay">\${G.campaignDone?'Endless Mode':started?'Continue':'Start the campaign'}</button>
+      <button class="go alt" id="mCh">Chapters</button>
+      <button class="go alt" id="mHow">How to play</button>
+    </div>\`);
+  $('mPlay').onclick=()=>{
+    audioInit();
+    if(G.campaignDone){ G.mode='endless'; G.chapter=CHAPTERS.length-1; }
+    else { G.mode='campaign'; G.chapter=G.chapterUnlocked; }
+    newGame(); buildDock(); centerCam(); chapterCard();
+  };
+  $('mCh').onclick=()=>{ audioInit(); chapterSelect(); };
+  $('mHow').onclick=()=>{ audioInit(); howTo(mainMenu); };
+}
+
+function chapterSelect(){
+  let rows='';
+  for(let i=0;i<CHAPTERS.length;i++){
+    const ch=CHAPTERS[i], open=i<=G.chapterUnlocked;
+    rows+=\`<button \${open?'':'disabled'} data-ch="\${i}">
+      <span class="no">\${open?i+1:'🔒'}</span>
+      <span class="tx"><b>\${ch.name}</b><i>Happiness \${ch.targetHappy}% · Green \${Math.round(ch.targetGreen*100)}%</i></span>
+    </button>\`;
+  }
+  if(G.campaignDone) rows+=\`<button data-ch="endless">
+      <span class="no">∞</span>
+      <span class="tx"><b>Endless Mode</b><i>Best streak: \${G.endlessBest} days</i></span></button>\`;
+  sheetOpen(FLAG+\`<h1 style="font-size:24px">CHAPTERS</h1>
+    <div class="chapters">\${rows}</div>
+    <button class="go alt" id="cBack">Back</button>\`);
+  $('cBack').onclick=mainMenu;
+  for(const el of $('sheet').querySelectorAll('.chapters button')){
+    if(el.disabled) continue;
+    el.onclick=()=>{
+      const v=el.dataset.ch;
+      if(v==='endless'){ G.mode='endless'; G.chapter=CHAPTERS.length-1; }
+      else { G.mode='campaign'; G.chapter=+v; }
+      newGame(); buildDock(); centerCam(); chapterCard();
+    };
+  }
+}
+
+// Short by design: the long explainer now lives behind How to play.
+function chapterCard(){
   const endless=G.mode==='endless';
   const ch=CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1];
-  $('sheet').innerHTML=\`
-    <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
-    <h1>SOL DE<br><em>CUBA</em></h1>
-    <p style="opacity:.65;margin-top:-6px">\${endless?'Endless Mode':'Chapter '+(G.chapter+1)+': '+ch.name}</p>
-    <p>\${endless?'Every chapter is lit. Keep the island shining as long as you can — chase your best streak.':ch.flavor}
-    You are the new energy minister: harness <b>sun and wind</b>, light up the people and make them happy.</p>
-    <ul>
-      <li>Place <b>panels</b> on sand and hills — no shade, plenty of sun.</li>
-      <li>Line <b>turbines</b> along the coast and on mountains — but don't put them side by side, they block the wind.</li>
-      <li><b>Battery</b> stores surplus by day and feeds cities at night.</li>
-      <li>Fail to meet demand and the lights go out, people get upset.</li>
-      <li>Once green energy is enough, <b>tear down the diesels</b> — that's the real fiesta.</li>
-    </ul>
-    <p style="color:var(--mint)"><b>Goal:</b> \${endless?'No target — survive and beat your record ('+G.endlessBest+' days).':'Happiness '+ch.targetHappy+'% · Green '+Math.round(ch.targetGreen*100)+'% · Diesel ≤ '+ch.maxDiesels}</p>
-    <button class="go" id="btnGo">\${endless?'Keep Shining':'Light Up '+ch.name}</button>\`;
-  $('modal').classList.remove('hide');
+  sheetOpen(FLAG+\`
+    <h1 style="font-size:26px">\${endless?'ENDLESS<br><em>MODE</em>':ch.name.toUpperCase()}</h1>
+    <p style="opacity:.65;margin-top:-2px">\${endless?'No target — beat your record':'Chapter '+(G.chapter+1)+' of '+CHAPTERS.length}</p>
+    <p>\${endless?'Every chapter is lit. Keep the island shining as long as you can. Best so far: <b>'+G.endlessBest+' days</b>.':ch.flavor}</p>
+    <p style="color:var(--mint)"><b>Goal:</b> \${endless?'Survive.':'Happiness '+ch.targetHappy+'% · Green '+Math.round(ch.targetGreen*100)+'% · Diesel ≤ '+ch.maxDiesels}</p>
+    <div class="menu">
+      <button class="go" id="btnGo">\${endless?'Keep Shining':'Begin'}</button>
+      <button class="go alt" id="btnHow">How to play</button>
+    </div>\`);
   $('btnGo').onclick=()=>{
     $('modal').classList.add('hide'); G.started=true;
-    audioInit();                                   // iOS only allows this from a gesture
+    audioInit();
     beep(660,.1,'sine'); setTimeout(()=>beep(880,.12,'sine'),90);
   };
+  $('btnHow').onclick=()=>howTo(chapterCard);
 }
+
+function howTo(back){
+  const wasPaused=G.paused;
+  sheetOpen(FLAG+\`
+    <h1 style="font-size:24px">HOW TO<br><em>PLAY</em></h1>
+    <p>The island runs on noisy diesel. You are the new energy minister: harness
+    <b>sun and wind</b>, light up the people and make them happy.</p>
+    <ul>
+      <li>Place <b>panels</b> on sand and hills — no shade, plenty of sun.</li>
+      <li>Line <b>turbines</b> along the coast and on mountains — but don't put them
+      side by side, they block the wind.</li>
+      <li><b>Storage</b> banks the surplus by day and feeds the cities at night.</li>
+      <li><b>Tap any building</b> to see how it is doing, upgrade it, or tear it down.</li>
+      <li>Fail to meet demand and the lights go out, and people get upset.</li>
+      <li>Once green energy is enough, <b>shut down the diesels</b> — that's the real fiesta.</li>
+      <li>New kinds of station unlock as you win chapters.</li>
+    </ul>
+    <button class="go" id="hBack">Got it</button>\`);
+  $('hBack').onclick=()=>{ G.paused=wasPaused; if(back) back(); else $('modal').classList.add('hide'); };
+}
+
 function chapterComplete(){
   let pop=0;for(const v of G.villages)pop+=v.pop;
   const ch=CHAPTERS[G.chapter];
@@ -1200,7 +1556,7 @@ function chapterComplete(){
     if(isLast){ campaignComplete(); }
     else{
       G.chapter++; G.chapterUnlocked=Math.max(G.chapterUnlocked,G.chapter); saveProgress();
-      newGame(); intro();
+      newGame(); buildDock(); centerCam(); chapterCard();
     }
   };
   for(const v of G.villages) burst(at(v.x,v.y),pick(['🎉','🎵','💃','⚡','🕺']),8);
@@ -1217,7 +1573,7 @@ function campaignComplete(){
   $('btnGo').onclick=()=>{
     $('modal').classList.add('hide');
     G.mode='endless'; G.endlessScore=0; G.campaignDone=true; saveProgress();
-    newGame(); intro();
+    newGame(); buildDock(); centerCam(); chapterCard();
   };
 }
 
@@ -1227,7 +1583,7 @@ let audioT=0;
 function loop(t){
   now=t; const dt=Math.min(.05,(t-last)/1000); last=t; DT=dt;
   zoomTick(dt);
-  if(G.started&&!document.hidden) tickHour(dt*1.2); // 1 game day ~ 20 sec
+  if(G.started&&!G.paused&&!document.hidden) tickHour(dt*1.2); // 1 game day ~ 20 sec
   audioT-=dt;
   if(audioT<=0&&G.started&&!document.hidden){ audioT=.12; audioTick(); }
   render(); hud();
@@ -1249,7 +1605,7 @@ addEventListener('resize',()=>{
 });
 resize(); loadProgress(); newGame(); buildDock(); centerCam();
 try{ if(localStorage.getItem('soldecuba.muted')==='1'){ SND.on=false; $('mute').textContent='🔇'; } }catch(e){}
-intro();
+mainMenu();
 requestAnimationFrame(loop);
 })();
 </script>
