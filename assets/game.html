@@ -792,17 +792,17 @@ function updateLight(force){
   LIGHT.az=clamp((h-6)/12,0,1);                              // 0 sunrise .. 1 sunset
   // key light: deep orange raking the horizon, white-gold overhead
   LIGHT.key=[255,lerp(132,248,t),lerp(58,214,t)];
-  LIGHT.keyI=above*lerp(.46,.95,t)*storm;
+  LIGHT.keyI=above*lerp(.32,.88,t)*storm;
   const sky=skyRGB(h); LIGHT.sky=sky;
   // Ambient is the sky itself, softened toward neutral daylight, falling back to
   // moonlight after dark. This is what lets a sunset warm the whole island.
   LIGHT.amb=[lerp(78,150*.55+sky[0]*.45,LIGHT.day),
              lerp(96,175*.55+sky[1]*.45,LIGHT.day),
              lerp(140,200*.55+sky[2]*.45,LIGHT.day)];
-  LIGHT.ambI=lerp(.72,.58,LIGHT.day)*lerp(1,.86,G.storm>0?1:0);
+  LIGHT.ambI=lerp(.55,.30,LIGHT.day)*lerp(1,.86,G.storm>0?1:0);
   // Sky bounce: a little of the sky lands on every surface. Without it a purely
   // multiplicative model crushes dusk and night into silhouette.
-  LIGHT.bounce=.17*(.40+.60*LIGHT.day);
+  LIGHT.bounce=.10*(1-LIGHT.day);          // lifts dusk and night only; zero at noon
   // how much of the key each face catches
   LIGHT.fTop  = .42+.58*t;
   LIGHT.fLeft = .22+.74*clamp(1-LIGHT.az*2,0,1)*(1-t*.55);
@@ -819,7 +819,7 @@ function faceCol(alb,f,ao,hz){
   let g=(alb[1]*(L.amb[1]/255*L.ambI+L.key[1]/255*L.keyI*f)+sky[1]*L.bounce)*ao;
   let b=(alb[2]*(L.amb[2]/255*L.ambI+L.key[2]/255*L.keyI*f)+sky[2]*L.bounce)*ao;
   // moonlight desaturates and cools rather than just going dark
-  const n=(1-L.day)*.62;
+  const n=(1-L.day)*.50;
   if(n>0){
     const lum=r*.3+g*.6+b*.1;
     r=lerp(r,lum*.52+14,n); g=lerp(g,lum*.70+22,n); b=lerp(b,lum*1.02+42,n);
@@ -850,7 +850,7 @@ const litCtx=new Proxy(rawCtx,{
 function shadeAll(){
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
     const c=map[y][x],d=T[c.t];
-    const hz=(1-c.depth)*(.06+LIGHT.day*.20);      // distance haze toward the horizon
+    const hz=(1-c.depth)*(.02+LIGHT.day*.07);      // distance haze toward the horizon
     c.kTop=faceCol(d.cTop,LIGHT.fTop,c.ao,hz);
     c.kL  =faceCol(d.cL,LIGHT.fLeft,c.ao*.95,hz);
     c.kR  =faceCol(d.cR,LIGHT.fRight,c.ao*.95,hz);
@@ -860,8 +860,8 @@ function shadeAll(){
       c.wave=[];
       for(let i=0;i<10;i++){
         const k=(i/9-.5)*2;                                  // -1 trough .. +1 crest
-        c.wave.push(faceCol([d.cTop[0]+k*10,d.cTop[1]+k*17,d.cTop[2]+k*20],
-                            LIGHT.fTop*(1+k*.13),c.ao,hz));
+        c.wave.push(faceCol([d.cTop[0]+k*2.5,d.cTop[1]+k*4,d.cTop[2]+k*5],
+                            LIGHT.fTop*(1+k*.04),c.ao,hz));
       }
     }
   }
@@ -1006,6 +1006,7 @@ function drawVillage(cx,cy,v){
 
 /* ---------- main render ---------- */
 let hover=null, now=0, DT=0;
+let gradKey='', skyGrad=null, vigGrad=null;
 function render(){
   const shk=(G.shake||0)*(G.storm>0?1:.4);
   const sx=shk?Math.sin(now/47)*shk*5:0, sy=shk?Math.cos(now/39)*shk*4:0;
@@ -1014,11 +1015,18 @@ function render(){
   const L=LIGHT, sky=L.sky;
 
   /* ---- sky ---- */
-  const g=ctx.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,rgb([sky[0]*.72,sky[1]*.78,sky[2]*.92]));
-  g.addColorStop(.55,rgb(sky));
-  g.addColorStop(1,rgb([lerp(sky[0],14,.45),lerp(sky[1],44,.45),lerp(sky[2],62,.45)]));
-  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  const gkey=L.bucket+'|'+W+'x'+H;
+  if(gkey!==gradKey){
+    gradKey=gkey;
+    skyGrad=ctx.createLinearGradient(0,0,0,H);
+    skyGrad.addColorStop(0,rgb([sky[0]*.72,sky[1]*.78,sky[2]*.92]));
+    skyGrad.addColorStop(.55,rgb(sky));
+    skyGrad.addColorStop(1,rgb([lerp(sky[0],14,.45),lerp(sky[1],44,.45),lerp(sky[2],62,.45)]));
+    vigGrad=ctx.createRadialGradient(W*.5,H*.5,Math.min(W,H)*.42,W*.5,H*.5,Math.max(W,H)*.78);
+    vigGrad.addColorStop(0,'rgba(0,0,0,0)');
+    vigGrad.addColorStop(1,'rgba(2,10,18,'+(.16+(1-L.day)*.14).toFixed(3)+')');
+  }
+  ctx.fillStyle=skyGrad;ctx.fillRect(0,0,W,H);
 
   /* ---- stars, fading out as the day comes up ---- */
   const starA=clamp(1-L.day*2.2,0,1);
@@ -1038,8 +1046,8 @@ function render(){
     sunX=W*(.06+.88*L.az);
     sunY=H*.68-Math.max(0,L.elev)*H*.42;   // stays clear of the HUD at noon
     const glow=ctx.createRadialGradient(sunX,sunY,4,sunX,sunY,86);
-    glow.addColorStop(0,'rgba(255,240,190,.55)');
-    glow.addColorStop(.35,'rgba(255,200,110,.22)');
+    glow.addColorStop(0,'rgba(255,240,190,.34)');
+    glow.addColorStop(.35,'rgba(255,200,110,.12)');
     glow.addColorStop(1,'rgba(255,190,90,0)');
     ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sunX,sunY,86,0,7);ctx.fill();
     ctx.fillStyle=rgb([255,lerp(214,246,L.t),lerp(150,214,L.t)]);
@@ -1078,25 +1086,37 @@ function render(){
     }else ctx.fillStyle=c.kTop;
     dia(cx,cy,hw+.6,hh+.35);ctx.fill();     // slight overlap hides hairline seams
   }
+  // The soft edge the flat-iso look depends on. Stroking each tile separately
+  // cost half the frame rate, so every outline goes into one path and one call.
+  if(cam.s>.34){
+    ctx.strokeStyle='rgba(0,0,0,.10)';ctx.lineWidth=1;
+    ctx.beginPath();
+    for(const c of vis){
+      if(c.wave) continue;                // open water reads better with no grid on it
+      const cx=c._x, cy=c._y;
+      ctx.moveTo(cx,cy-hh);ctx.lineTo(cx+hw,cy);ctx.lineTo(cx,cy+hh);ctx.lineTo(cx-hw,cy);ctx.closePath();
+    }
+    ctx.stroke();
+  }
 
   /* ---- surf along the shore, and a glitter path under the sun ---- */
   ctx.save();
+  const glitter=L.isDay&&L.above>.05;
   for(const c of vis){
-    if(!c.shore) continue;
+    if(!c.wave) continue;
     const cx=c._x, cy=c._y;
-    ctx.globalAlpha=(.20+.20*Math.sin(now/640+(c.x+c.y)*.85))*(.35+.65*L.day);
-    ctx.fillStyle='#eafcff';
-    dia(cx,cy,hw*.94,hh*.94);ctx.fill();
-  }
-  if(L.isDay){
-    for(const c of vis){
-      if(!c.wave) continue;
-      const cx=c._x, cy=c._y;
+    if(c.shore){
+      ctx.globalAlpha=(.12+.12*Math.sin(now/640+(c.x+c.y)*.85))*(.35+.65*L.day);
+      ctx.fillStyle='#eafcff';
+      dia(cx,cy,hw*.94,hh*.94);ctx.fill();
+    }
+    if(glitter){
       const gl=Math.max(0,1-Math.abs(cx-sunX)/(W*.30))*L.above;
-      if(gl<=.03) continue;
-      ctx.globalAlpha=gl*.34*(.30+.70*Math.abs(Math.sin(now/380+(c.x+c.y)*.9)));
-      ctx.fillStyle='#fff6d2';
-      dia(cx,cy,hw*.30,hh*.30);ctx.fill();
+      if(gl>.03){
+        ctx.globalAlpha=gl*.18*(.30+.70*Math.abs(Math.sin(now/380+(c.x+c.y)*.9)));
+        ctx.fillStyle='#fff6d2';
+        dia(cx,cy,hw*.30,hh*.30);ctx.fill();
+      }
     }
   }
   ctx.restore();
@@ -1197,11 +1217,9 @@ function render(){
 
   drawFx(DT);
 
-  /* ---- vignette ---- */
-  const vg=ctx.createRadialGradient(W*.5,H*.5,Math.min(W,H)*.42,W*.5,H*.5,Math.max(W,H)*.78);
-  vg.addColorStop(0,'rgba(0,0,0,0)');
-  vg.addColorStop(1,'rgba(2,10,18,'+(.30+(1-L.day)*.16).toFixed(3)+')');
-  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  /* ---- vignette: only after dark, where it actually reads. A full-screen
+     composite every frame is pure fill rate, and by day it was invisible. ---- */
+  if(L.day<.8){ ctx.fillStyle=vigGrad;ctx.fillRect(0,0,W,H); }
 
   drawWindGauge();
 }
