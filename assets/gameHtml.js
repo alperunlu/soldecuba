@@ -634,7 +634,7 @@ function audioInit(){
     SND.master=A.createGain(); SND.master.gain.value=SND.on?.9:0; SND.master.connect(A.destination);
     SND.sfx=A.createGain(); SND.sfx.gain.value=.55; SND.sfx.connect(SND.master);
     SND.amb=A.createGain(); SND.amb.gain.value=.9;  SND.amb.connect(SND.master);
-    SND.mus=A.createGain(); SND.mus.gain.value=.30; SND.mus.connect(SND.master);
+    SND.mus=A.createGain(); SND.mus.gain.value=.16; SND.mus.connect(SND.master);
     // one brown-noise buffer, reused for sea, wind and rain
     const len=A.sampleRate*3, buf=A.createBuffer(1,len,A.sampleRate), d=buf.getChannelData(0);
     let v=0;
@@ -669,12 +669,17 @@ function pluck(when,freq,dur,gain,type){
   o.start(when);o.stop(when+dur+.02);
 }
 function clave(when){
-  const A=SND.ac, o=A.createOscillator(), g=A.createGain();
-  o.type='sine'; o.frequency.setValueAtTime(2100,when);
-  o.frequency.exponentialRampToValueAtTime(1200,when+.05);
-  g.gain.setValueAtTime(.22,when);
-  g.gain.exponentialRampToValueAtTime(.0001,when+.07);
-  o.connect(g);g.connect(SND.mus);o.start(when);o.stop(when+.09);
+  // A woodblock rather than a beep: low body, quick decay, well down in the mix.
+  const A=SND.ac, o=A.createOscillator(), g=A.createGain(), f=A.createBiquadFilter();
+  o.type='triangle';
+  o.frequency.setValueAtTime(940,when);
+  o.frequency.exponentialRampToValueAtTime(660,when+.035);
+  f.type='lowpass'; f.frequency.value=1900;
+  g.gain.setValueAtTime(.0001,when);
+  g.gain.exponentialRampToValueAtTime(.055,when+.004);
+  g.gain.exponentialRampToValueAtTime(.0001,when+.055);
+  o.connect(f);f.connect(g);g.connect(SND.mus);
+  o.start(when);o.stop(when+.07);
 }
 // 3-2 son clave under a sparse pentatonic montuno
 const CLAVE=[1,0,0,1,0,0,1,0,0,0,1,0,1,0,0,0];
@@ -684,12 +689,17 @@ function music(){
   const A=SND.ac, spb=60/96/2;                    // 96 BPM, eighth notes
   while(SND.next < A.currentTime+.25){
     const st=SND.step%16, bar=Math.floor(SND.step/16);
-    if(CLAVE[st]) clave(SND.next);
-    if(st%2===0 && Math.random()<.55){
-      const deg=PENT[(Math.floor(bar*1.7)+st/2)%PENT.length];
-      pluck(SND.next,HZ(deg-12),.42,.10,'triangle');
+    // Two bars of pattern, then two bars of rest, so it breathes instead of
+    // hammering the same figure for the whole session.
+    const playing=(bar%4)<2;
+    if(playing){
+      if(CLAVE[st]) clave(SND.next);
+      if(st%2===0 && Math.random()<.38){
+        const deg=PENT[(Math.floor(bar*1.7)+st/2)%PENT.length];
+        pluck(SND.next,HZ(deg-12),.42,.075,'triangle');
+      }
+      if(st===0) pluck(SND.next,HZ(PENT[bar%4]-24),.55,.10,'sine');
     }
-    if(st===0||st===6) pluck(SND.next,HZ(PENT[bar%4]-24),.55,.13,'sine');
     SND.next+=spb; SND.step++;
   }
 }
@@ -718,12 +728,12 @@ function sfxPlace(){
   n.connect(f);f.connect(g);g.connect(SND.sfx); n.start(t); n.stop(t+.2);
 }
 function sfxCoin(){ if(!SND.ready)return;
-  const t=SND.ac.currentTime; pluckSfx(t,880,.10); pluckSfx(t+.07,1320,.14); }
+  const t=SND.ac.currentTime; pluckSfx(t,587,.09); pluckSfx(t+.075,880,.13); }
 function pluckSfx(when,freq,dur){
   const A=SND.ac,o=A.createOscillator(),g=A.createGain();
   o.type='triangle';o.frequency.value=freq;
   g.gain.setValueAtTime(.0001,when);
-  g.gain.exponentialRampToValueAtTime(.09,when+.005);
+  g.gain.exponentialRampToValueAtTime(.055,when+.005);
   g.gain.exponentialRampToValueAtTime(.0001,when+dur);
   o.connect(g);g.connect(SND.sfx);o.start(when);o.stop(when+dur+.02);
 }
