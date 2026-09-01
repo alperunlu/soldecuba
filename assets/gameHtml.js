@@ -155,7 +155,7 @@ const fmtShort=n=> n<10000 ? fmt(n)
   : n<1e6 ? (n/1000).toFixed(n<1e5?1:0)+'k'
   : (n/1e6).toFixed(1)+'M';
 
-const cv=document.getElementById('c'); const rawCtx=cv.getContext('2d'); let ctx=rawCtx;
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 let DPR=1,W=0,H=0;
 
 /* ---------- map ---------- */
@@ -171,9 +171,7 @@ const T={
   hill :{z:19,top:'#8fa04f',l:'#6c7a3b',r:'#5c6832',land:1},
   mount:{z:30,top:'#9a8f7e',l:'#786f61',r:'#665e51',land:2},
 };
-let map=[], props=[], order=[];
-const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-for(const k in T){const d=T[k];d.cTop=hex2rgb(d.top);d.cL=hex2rgb(d.l);d.cR=hex2rgb(d.r);}
+let map=[], props=[];
 
 function noise2(scale){
   const gw=Math.ceil(MW/scale)+3, gh=Math.ceil(MH/scale)+3, g=[];
@@ -209,8 +207,6 @@ function genIsland(){
     }
     map.push(row);
   }
-  order.length=0;
-  for(let d=0;d<MW+MH-1;d++) for(let x=Math.max(0,d-MH+1);x<Math.min(MW,d+1);x++) order.push(map[d-x][x]);
   // coastline detection + palm/decor
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
     const c=map[y][x];
@@ -219,22 +215,6 @@ function genIsland(){
       const n=at(x+dx,y+dy);
       if(!n||!T[n.t].land){c.coast=true;break;}
     }
-    // how enclosed the tile is by taller ground -- cheap ambient occlusion
-    let occ=0;
-    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){
-      const n=at(x+dx,y+dy); if(n&&T[n.t].z>T[c.t].z) occ+=Math.min(3,(T[n.t].z-T[c.t].z)/7);
-    }
-    c.ao=clamp(1-occ*.055,.70,1);
-    // water that touches land gets a surf line
-    c.shore=false;
-    if(!T[c.t].land) for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
-      const n=at(x+dx,y+dy); if(n&&T[n.t].land){c.shore=true;break;}
-    }
-    c.depth=(x+y)/(MW+MH-2);                       // 0 far horizon .. 1 near camera
-    // a side face is only visible when the tile in front of it is lower
-    const fl=at(x,y+1), fr=at(x+1,y);
-    c.needL=!fl||T[fl.t].z<T[c.t].z;
-    c.needR=!fr||T[fr.t].z<T[c.t].z;
     if(c.t==='jung'&&Math.random()<.85) props.push({x,y,k:'palm',s:rnd(.8,1.15),o:rnd(-8,8)});
     else if(c.t==='sand'&&c.coast&&Math.random()<.25) props.push({x,y,k:'palm',s:rnd(.7,1),o:rnd(-8,8)});
     else if(c.t==='mount'&&Math.random()<.3) props.push({x,y,k:'rock',s:rnd(.8,1.2),o:rnd(-6,6)});
@@ -569,8 +549,7 @@ function endOfDay(){
   if(G.villages.length){
     let big=G.villages[0];
     for(const v of G.villages) if(v.pop>big.pop) big=v;
-    const take=Math.round(pop*.16*(.4+G.happy/100)*24);
-    popup({x:big.x,y:big.y},'+'+fmtShort(take)+'₱','#FFD778');
+    popup({x:big.x,y:big.y},'+'+fmtShort(Math.round(pop*.16*(.4+G.happy/100)*24))+'₱','#FFD778');
     sfxCoin();
   }
   // victory / endless scoring
@@ -756,115 +735,44 @@ function setMuted(m){
 }
 
 /* ---------- drawing helpers ---------- */
-function dia(cx,cy,hw,hh){ ctx.beginPath();ctx.moveTo(cx,cy-hh);ctx.lineTo(cx+hw,cy);ctx.lineTo(cx,cy+hh);ctx.lineTo(cx-hw,cy);ctx.closePath(); }
-const SKY=[[0,[7,18,35]],[4.6,[9,22,44]],[6.0,[58,64,112]],[6.9,[196,116,96]],
-           [8.2,[36,116,156]],[12,[15,124,166]],[16.5,[22,116,158]],
-           [18.2,[214,120,86]],[19.4,[92,62,104]],[20.6,[20,32,66]],
-           [22,[8,20,38]],[24,[7,18,35]]];
-function skyRGB(h){
-  for(let i=1;i<SKY.length;i++){
-    if(h<=SKY[i][0]){
-      const a=SKY[i-1],b=SKY[i],t=(h-a[0])/(b[0]-a[0]);
-      return [lerp(a[1][0],b[1][0],t),lerp(a[1][1],b[1][1],t),lerp(a[1][2],b[1][2],t)];
-    }
-  }
-  return SKY[SKY.length-1][1].slice();
-}
-const rgb=c=>'rgb('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+')';
-
-/* ---------- lighting ---------- */
-const LIGHT={bucket:null};
-function updateLight(force){
+// A single sun direction taken straight from the clock. Deliberately not a
+// lighting model: it only nudges the blob each building already draws.
+function sunShadow(){
   const h=G.hour;
-  const key=Math.round(h*6)+'|'+(G.storm>0?1:0)+'|'+(G.cloud>.5?1:0);
-  if(!force&&key===LIGHT.bucket) return false;
-  LIGHT.bucket=key;
-  // Sun elevation: +1 at noon, 0 on the horizon at 06:00/18:00, negative at night.
-  // The light fades across a wide band around the horizon so dusk stays golden
-  // instead of snapping to black a few minutes after six.
-  const elev=Math.sin(Math.PI*(h-6)/12);
-  const above=clamp((elev+.34)/.58,0,1);                     // 0 night .. 1 high sun
-  const t=clamp(elev,0,1);                                   // noon-ness
-  const isDay=above>.02;
-  const storm=G.storm>0?.5:lerp(1,.82,clamp(G.cloud,0,1));
-  LIGHT.t=t; LIGHT.isDay=isDay; LIGHT.above=above; LIGHT.elev=elev;
-  LIGHT.day=clamp(above*2.0,0,1);
-  LIGHT.az=clamp((h-6)/12,0,1);                              // 0 sunrise .. 1 sunset
-  // key light: deep orange raking the horizon, white-gold overhead
-  LIGHT.key=[255,lerp(132,248,t),lerp(58,214,t)];
-  LIGHT.keyI=above*lerp(.32,.88,t)*storm;
-  const sky=skyRGB(h); LIGHT.sky=sky;
-  // Ambient is the sky itself, softened toward neutral daylight, falling back to
-  // moonlight after dark. This is what lets a sunset warm the whole island.
-  LIGHT.amb=[lerp(78,150*.55+sky[0]*.45,LIGHT.day),
-             lerp(96,175*.55+sky[1]*.45,LIGHT.day),
-             lerp(140,200*.55+sky[2]*.45,LIGHT.day)];
-  LIGHT.ambI=lerp(.55,.30,LIGHT.day)*lerp(1,.86,G.storm>0?1:0);
-  // Sky bounce: a little of the sky lands on every surface. Without it a purely
-  // multiplicative model crushes dusk and night into silhouette.
-  LIGHT.bounce=.10*(1-LIGHT.day);          // lifts dusk and night only; zero at noon
-  // how much of the key each face catches
-  LIGHT.fTop  = .42+.58*t;
-  LIGHT.fLeft = .22+.74*clamp(1-LIGHT.az*2,0,1)*(1-t*.55);
-  LIGHT.fRight= .22+.74*clamp(LIGHT.az*2-1,0,1)*(1-t*.55);
-  // cast shadows stretch out at dawn and dusk
-  LIGHT.shLen=lerp(3.2,.40,t);
-  LIGHT.shDir=1-2*LIGHT.az;                                  // +1 shadows fall right
-  LIGHT.shA=above*lerp(.16,.30,t)*storm;
-  return true;
+  if(h<6.2||h>17.8) return null;             // no sun: keep the plain blob
+  const az=(h-6.2)/11.6, lift=Math.sin(Math.PI*az);
+  return {dx:(1-2*az)*(1-lift*.70), a:.13+lift*.11, len:1+(1-lift)*.9};
 }
-function faceCol(alb,f,ao,hz){
-  const L=LIGHT,sky=L.sky;
-  let r=(alb[0]*(L.amb[0]/255*L.ambI+L.key[0]/255*L.keyI*f)+sky[0]*L.bounce)*ao;
-  let g=(alb[1]*(L.amb[1]/255*L.ambI+L.key[1]/255*L.keyI*f)+sky[1]*L.bounce)*ao;
-  let b=(alb[2]*(L.amb[2]/255*L.ambI+L.key[2]/255*L.keyI*f)+sky[2]*L.bounce)*ao;
-  // moonlight desaturates and cools rather than just going dark
-  const n=(1-L.day)*.50;
-  if(n>0){
-    const lum=r*.3+g*.6+b*.1;
-    r=lerp(r,lum*.52+14,n); g=lerp(g,lum*.70+22,n); b=lerp(b,lum*1.02+42,n);
-  }
-  return rgb([lerp(r,sky[0],hz),lerp(g,sky[1],hz),lerp(b,sky[2],hz)]);
+function shadowBlob(cx,cy,rx,ry){
+  const sh=sunShadow();
+  if(!sh){ ctx.fillStyle='rgba(0,0,0,.20)'; dia(cx,cy+1,rx,ry); ctx.fill(); return; }
+  const ox=sh.dx*rx*.85*sh.len;
+  ctx.fillStyle='rgba(0,0,0,'+sh.a.toFixed(3)+')';
+  ctx.beginPath();
+  ctx.ellipse(cx+ox*.5, cy+1.5, rx*(.80+Math.abs(ox)/rx*.45), ry*.88, 0, 0, 7);
+  ctx.fill();
 }
-// Colours that are their own light source keep their value: lit windows, the
-// glint on a panel, the little readouts over a building.
-const EMISSIVE=new Set(['#FFE79A','#FFF3B0','#FFC847','#E8503A','#9BD3E8','#7FD1C1','#F2E3C2']);
-let toneCache=new Map(), toneBucket=null;
-function tone(v){
-  if(typeof v!=='string'||v.charCodeAt(0)!==35) return v;    // gradients / rgba() pass through
-  if(EMISSIVE.has(v)) return v;
-  if(toneBucket!==LIGHT.bucket){toneCache=new Map();toneBucket=LIGHT.bucket;}
-  const hit=toneCache.get(v); if(hit) return hit;
-  const h6=v.length===4?'#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3]:v;
-  const out=faceCol(hex2rgb(h6),LIGHT.fTop*.60+.40,1,0);
-  toneCache.set(v,out); return out;
+function dia(cx,cy,hw,hh){ ctx.beginPath();ctx.moveTo(cx,cy-hh);ctx.lineTo(cx+hw,cy);ctx.lineTo(cx,cy+hh);ctx.lineTo(cx-hw,cy);ctx.closePath(); }
+function tint(){
+  const h=G.hour;
+  let col=[0,0,0], a=0;
+  if(h<5)      {col=[16,32,70]; a=.52;}
+  else if(h<7) {col=[240,120,60]; a=lerp(.42,0,(h-5)/2);}
+  else if(h<17){col=[255,240,180]; a=.03;}
+  else if(h<19.5){col=[255,120,50]; a=lerp(0,.34,(h-17)/2.5);}
+  else if(h<21){col=[30,40,90]; a=lerp(.28,.5,(h-19.5)/1.5);}
+  else         {col=[16,32,70]; a=.52;}
+  if(G.storm>0){col=[40,50,60];a=Math.max(a,.35);}
+  return {col,a};
 }
-// Props and buildings carry ~45 hardcoded colours. Rather than touch every call
-// site, the decor pass runs through this proxy so they all pick up the light.
-const litCtx=new Proxy(rawCtx,{
-  get(t,k){ const v=t[k]; return typeof v==='function'?v.bind(t):v; },
-  set(t,k,v){ t[k]=(k==='fillStyle'||k==='strokeStyle')?tone(v):v; return true; }
-});
-
-// Recomputed only when the light bucket changes, never per frame.
-function shadeAll(){
-  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
-    const c=map[y][x],d=T[c.t];
-    const hz=(1-c.depth)*(.02+LIGHT.day*.07);      // distance haze toward the horizon
-    c.kTop=faceCol(d.cTop,LIGHT.fTop,c.ao,hz);
-    c.kL  =faceCol(d.cL,LIGHT.fLeft,c.ao*.95,hz);
-    c.kR  =faceCol(d.cR,LIGHT.fRight,c.ao*.95,hz);
-    // Swell is a colour ramp on the tile itself, not a diamond drawn on top of
-    // it -- overlaid diamonds read as a tiled grid rather than as water.
-    if(!d.land){
-      c.wave=[];
-      for(let i=0;i<10;i++){
-        const k=(i/9-.5)*2;                                  // -1 trough .. +1 crest
-        c.wave.push(faceCol([d.cTop[0]+k*2.5,d.cTop[1]+k*4,d.cTop[2]+k*5],
-                            LIGHT.fTop*(1+k*.04),c.ao,hz));
-      }
-    }
-  }
+function skyColor(){
+  const h=G.hour;
+  if(h<5) return '#071223';
+  if(h<7) return '#2a3a63';
+  if(h<17.5) return '#0d6f92';
+  if(h<19.5) return '#8a4a52';
+  if(h<21) return '#1a2547';
+  return '#071223';
 }
 
 /* ---------- building drawings ---------- */
@@ -897,15 +805,13 @@ function drawRock(cx,cy,s){
 }
 function drawSolar(cx,cy,b){
   const sun=sunNow();
-  ctx.fillStyle='rgba(0,0,0,.22)';dia(cx,cy+1,17,8.5);ctx.fill();
+  shadowBlob(cx,cy,17,8.5);
   ctx.strokeStyle='#8a95a1';ctx.lineWidth=1.6;
   ctx.beginPath();ctx.moveTo(cx-9,cy+3);ctx.lineTo(cx-9,cy-6);ctx.moveTo(cx+9,cy+3);ctx.lineTo(cx+9,cy-6);ctx.stroke();
   const py=cy-10;
-  const pg=ctx.createLinearGradient(cx-18,py-9,cx+18,py+9);
-  pg.addColorStop(0,'#2f6ea8'); pg.addColorStop(.55,'#1b3f66'); pg.addColorStop(1,'#12293f');
-  dia(cx,py,18,9); ctx.fillStyle=pg; ctx.fill();
-  ctx.strokeStyle='#cdb27a';ctx.lineWidth=1.5;ctx.stroke();     // warm frame lifts it off the grass
-  ctx.strokeStyle='#4d86bd';ctx.lineWidth=.9;
+  ctx.fillStyle='#16324f';dia(cx,py,18,9);ctx.fill();
+  ctx.strokeStyle='#0b1c2e';ctx.lineWidth=1.4;ctx.stroke();
+  ctx.strokeStyle='#2b5a86';ctx.lineWidth=.9;
   for(const t of [.25,.5,.75]){
     ctx.beginPath();ctx.moveTo(cx-18+18*t,py-9*t);ctx.lineTo(cx+18*t,py+9-9*t);ctx.stroke();
     ctx.beginPath();ctx.moveTo(cx-18+18*t,py+9*t);ctx.lineTo(cx+18*t,py-9+9*t);ctx.stroke();
@@ -918,17 +824,12 @@ function drawSolar(cx,cy,b){
 }
 function drawWind(cx,cy,b){
   const th=36;
-  ctx.fillStyle='rgba(0,0,0,.22)';dia(cx,cy+1,9,4.5);ctx.fill();
+  shadowBlob(cx,cy,9,4.5);
   const grd=ctx.createLinearGradient(cx-3,0,cx+3,0);
   grd.addColorStop(0,'#f4f6f8');grd.addColorStop(1,'#c3ccd4');
   ctx.fillStyle=grd;
   ctx.beginPath();ctx.moveTo(cx-3.2,cy);ctx.lineTo(cx+3.2,cy);ctx.lineTo(cx+1.5,cy-th);ctx.lineTo(cx-1.5,cy-th);ctx.closePath();ctx.fill();
   ctx.fillStyle='#e9eef2';ctx.fillRect(cx-4,cy-th-4,8,5.5);
-  const spd=clamp((b.out||0)/DEFS.wind.peak,0,1);
-  if(spd>.25){                                     // sweep blur at speed
-    ctx.save();ctx.globalAlpha=spd*.22;ctx.fillStyle='#eef4fa';
-    ctx.beginPath();ctx.arc(cx+2.5,cy-th-1.4,18,0,7);ctx.fill();ctx.restore();
-  }
   ctx.save();ctx.translate(cx+2.5,cy-th-1.4);ctx.rotate(b.spin);
   for(let i=0;i<3;i++){
     ctx.rotate(Math.PI*2/3);
@@ -941,7 +842,7 @@ function drawWind(cx,cy,b){
 function drawBatt(cx,cy,b){
   const cap=DEFS.batt.cap, per=G.builds.filter(x=>x.k==='batt').length;
   const lvl=per?clamp(G.battery/(per*cap),0,1):0;
-  ctx.fillStyle='rgba(0,0,0,.22)';dia(cx,cy+1,15,7.5);ctx.fill();
+  shadowBlob(cx,cy,15,7.5);
   ctx.fillStyle='#33424e';
   ctx.beginPath();ctx.moveTo(cx-14,cy-1);ctx.lineTo(cx,cy+6);ctx.lineTo(cx+14,cy-1);ctx.lineTo(cx+14,cy-12);ctx.lineTo(cx,cy-19);ctx.lineTo(cx-14,cy-12);ctx.closePath();ctx.fill();
   ctx.fillStyle='#26333d';ctx.beginPath();ctx.moveTo(cx-14,cy-1);ctx.lineTo(cx,cy+6);ctx.lineTo(cx,cy-5);ctx.lineTo(cx-14,cy-12);ctx.closePath();ctx.fill();
@@ -955,7 +856,7 @@ function drawBatt(cx,cy,b){
   ctx.fillText('⚡',cx,cy-13);
 }
 function drawDiesel(cx,cy,b){
-  ctx.fillStyle='rgba(0,0,0,.25)';dia(cx,cy+1,18,9);ctx.fill();
+  shadowBlob(cx,cy,18,9);
   ctx.fillStyle='#6b5b4a';
   ctx.beginPath();ctx.moveTo(cx-16,cy-2);ctx.lineTo(cx,cy+6);ctx.lineTo(cx+16,cy-2);ctx.lineTo(cx+16,cy-13);ctx.lineTo(cx,cy-21);ctx.lineTo(cx-16,cy-13);ctx.closePath();ctx.fill();
   ctx.fillStyle='#54463a';ctx.beginPath();ctx.moveTo(cx-16,cy-2);ctx.lineTo(cx,cy+6);ctx.lineTo(cx,cy-5);ctx.lineTo(cx-16,cy-13);ctx.closePath();ctx.fill();
@@ -974,7 +875,7 @@ function drawDiesel(cx,cy,b){
 }
 function drawVillage(cx,cy,v){
   const lit=v.lit, night=(G.hour<6.5||G.hour>18.5);
-  ctx.fillStyle='rgba(0,0,0,.22)';dia(cx,cy+1,19,9.5);ctx.fill();
+  shadowBlob(cx,cy,19,9.5);
   const houses=[[0,-2,1.15],[-11,2,.85],[11,2,.85],[0,-11,.7]];
   const cols=[['#E8503A','#c23c2b'],['#3FA9D6','#2c85ab'],['#FFC847','#d19f2c'],['#7FD1C1','#57a396']];
   houses.forEach((h,i)=>{
@@ -1006,221 +907,117 @@ function drawVillage(cx,cy,v){
 
 /* ---------- main render ---------- */
 let hover=null, now=0, DT=0;
-let gradKey='', skyGrad=null, vigGrad=null;
 function render(){
   const shk=(G.shake||0)*(G.storm>0?1:.4);
-  const sx=shk?Math.sin(now/47)*shk*5:0, sy=shk?Math.cos(now/39)*shk*4:0;
-  ctx.setTransform(DPR,0,0,DPR,sx*DPR,sy*DPR);
-  if(updateLight()) shadeAll();
-  const L=LIGHT, sky=L.sky;
-
-  /* ---- sky ---- */
-  const gkey=L.bucket+'|'+W+'x'+H;
-  if(gkey!==gradKey){
-    gradKey=gkey;
-    skyGrad=ctx.createLinearGradient(0,0,0,H);
-    skyGrad.addColorStop(0,rgb([sky[0]*.72,sky[1]*.78,sky[2]*.92]));
-    skyGrad.addColorStop(.55,rgb(sky));
-    skyGrad.addColorStop(1,rgb([lerp(sky[0],14,.45),lerp(sky[1],44,.45),lerp(sky[2],62,.45)]));
-    vigGrad=ctx.createRadialGradient(W*.5,H*.5,Math.min(W,H)*.42,W*.5,H*.5,Math.max(W,H)*.78);
-    vigGrad.addColorStop(0,'rgba(0,0,0,0)');
-    vigGrad.addColorStop(1,'rgba(2,10,18,'+(.16+(1-L.day)*.14).toFixed(3)+')');
-  }
-  ctx.fillStyle=skyGrad;ctx.fillRect(0,0,W,H);
-
-  /* ---- stars, fading out as the day comes up ---- */
-  const starA=clamp(1-L.day*2.2,0,1);
-  if(starA>.02){
-    ctx.fillStyle='#fff';
-    for(let i=0;i<70;i++){
-      const x=(i*137.5)%W, y=(i*79.3)%(H*.55);
-      ctx.globalAlpha=starA*(.22+.55*Math.abs(Math.sin(now/900+i)));
+  const shx=shk?Math.sin(now/47)*shk*5:0, shy=shk?Math.cos(now/39)*shk*4:0;
+  ctx.setTransform(DPR,0,0,DPR,shx*DPR,shy*DPR);
+  // sky
+  const sky=skyColor();
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,sky);g.addColorStop(1,'#062a3d');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // stars
+  if(G.hour<5.5||G.hour>19.5){
+    ctx.fillStyle='#ffffff';
+    for(let i=0;i<60;i++){
+      const x=(i*137.5)%W, y=(i*79.3)%(H*.5);
+      ctx.globalAlpha=.25+.55*Math.abs(Math.sin(now/900+i));
       ctx.fillRect(x,y,1.6,1.6);
     }
     ctx.globalAlpha=1;
   }
-
-  /* ---- sun / moon, with bloom ---- */
-  let sunX=W*.5, sunY=-999;
-  if(L.isDay){
-    sunX=W*(.06+.88*L.az);
-    sunY=H*.68-Math.max(0,L.elev)*H*.42;   // stays clear of the HUD at noon
-    const glow=ctx.createRadialGradient(sunX,sunY,4,sunX,sunY,86);
-    glow.addColorStop(0,'rgba(255,240,190,.34)');
-    glow.addColorStop(.35,'rgba(255,200,110,.12)');
-    glow.addColorStop(1,'rgba(255,190,90,0)');
-    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sunX,sunY,86,0,7);ctx.fill();
-    ctx.fillStyle=rgb([255,lerp(214,246,L.t),lerp(150,214,L.t)]);
-    ctx.beginPath();ctx.arc(sunX,sunY,15,0,7);ctx.fill();
+  // sun / moon
+  const sa=(G.hour-6)/12*Math.PI;
+  if(G.hour>5.5&&G.hour<18.5){
+    const sx=W*0.5-Math.cos(sa)*W*.42, sy=H*.42-Math.sin(sa)*H*.34;
+    ctx.globalAlpha=.9;ctx.fillStyle='#FFE08A';ctx.beginPath();ctx.arc(sx,sy,16,0,7);ctx.fill();
+    ctx.globalAlpha=.12;ctx.beginPath();ctx.arc(sx,sy,40,0,7);ctx.fill();ctx.globalAlpha=1;
   }else{
-    sunX=W*.78; sunY=H*.15;
-    const glow=ctx.createRadialGradient(sunX,sunY,2,sunX,sunY,52);
-    glow.addColorStop(0,'rgba(214,230,255,.30)');
-    glow.addColorStop(1,'rgba(214,230,255,0)');
-    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(sunX,sunY,52,0,7);ctx.fill();
-    ctx.fillStyle='#DCE7F5';ctx.beginPath();ctx.arc(sunX,sunY,11,0,7);ctx.fill();
+    ctx.globalAlpha=.85;ctx.fillStyle='#DCE7F5';ctx.beginPath();ctx.arc(W*.78,H*.16,11,0,7);ctx.fill();ctx.globalAlpha=1;
   }
 
-  /* ---- ground ---- */
-  const hw=TW/2*cam.s, hh=TH/2*cam.s, base=8*cam.s;
-  const vis=[];
+  // ground
+  const order=[];
+  for(let s=0;s<MW+MH-1;s++) for(let x=Math.max(0,s-MH+1);x<Math.min(MW,s+1);x++) order.push(map[s-x][x]);
+
+  for(const c of order){
+    const p=iso(c.x,c.y), z=zOf(c)*cam.s, d=T[c.t];
+    const hw=TW/2*cam.s, hh=TH/2*cam.s;
+    const cxp=p.x, cyp=p.y+hh-z;
+    if(cxp<-90||cxp>W+90||cyp<-90||cyp>H+120) continue;
+    // side faces
+    const depth=(z>0?z:0)+8*cam.s;
+    ctx.fillStyle=d.l;
+    ctx.beginPath();ctx.moveTo(cxp-hw,cyp);ctx.lineTo(cxp,cyp+hh);ctx.lineTo(cxp,cyp+hh+depth);ctx.lineTo(cxp-hw,cyp+depth);ctx.closePath();ctx.fill();
+    ctx.fillStyle=d.r;
+    ctx.beginPath();ctx.moveTo(cxp+hw,cyp);ctx.lineTo(cxp,cyp+hh);ctx.lineTo(cxp,cyp+hh+depth);ctx.lineTo(cxp+hw,cyp+depth);ctx.closePath();ctx.fill();
+    // top face
+    ctx.fillStyle=d.top;dia(cxp,cyp,hw,hh);ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.10)';ctx.lineWidth=1;ctx.stroke();
+    // sea shimmer
+    if(!d.land&&c.t!=='deep'){
+      ctx.globalAlpha=.18+.14*Math.sin(now/430+(c.x-c.y)*.9);
+      ctx.fillStyle='#bff3ff';dia(cxp,cyp,hw*.45,hh*.45);ctx.fill();ctx.globalAlpha=1;
+    }
+    // hover
+    if(hover===c){
+      const ok=canBuild(c,G.tool).ok;
+      ctx.fillStyle=ok?'rgba(127,209,193,.42)':'rgba(232,80,58,.42)';
+      dia(cxp,cyp,hw,hh);ctx.fill();
+      ctx.strokeStyle=ok?'#7FD1C1':'#E8503A';ctx.lineWidth=2.4;ctx.stroke();
+    }
+  }
+
+  // decor + buildings (same order)
+  const propMap={};
+  for(const p of props) (propMap[p.y*MW+p.x]=propMap[p.y*MW+p.x]||[]).push(p);
+
+  ctx.save();
   for(const c of order){
     const p=iso(c.x,c.y), z=zOf(c)*cam.s;
-    const cx=p.x, cy=p.y+hh-z;
-    if(cx<-hw-60||cx>W+hw+60||cy<-90||cy>H+140) continue;
-    vis.push(c); c._x=cx; c._y=cy;
-    const depth=(z>0?z:0)+base;
-    // side faces, but only the ones the tile in front does not already cover
-    if(c.needL){
-      ctx.fillStyle=c.kL;
-      ctx.beginPath();ctx.moveTo(cx-hw,cy);ctx.lineTo(cx,cy+hh);ctx.lineTo(cx,cy+hh+depth);ctx.lineTo(cx-hw,cy+depth);ctx.closePath();ctx.fill();
-    }
-    if(c.needR){
-      ctx.fillStyle=c.kR;
-      ctx.beginPath();ctx.moveTo(cx+hw,cy);ctx.lineTo(cx,cy+hh);ctx.lineTo(cx,cy+hh+depth);ctx.lineTo(cx+hw,cy+depth);ctx.closePath();ctx.fill();
-    }
-    if(c.wave){
-      const ph=now/1150+(c.x-c.y)*.42+(c.x+c.y)*.17;
-      const w=(Math.sin(ph)+Math.sin(ph*1.63+1.3))*.5;       // two periods, so it never tiles
-      ctx.fillStyle=c.wave[clamp(Math.round((w+1)*4.5),0,9)];
-    }else ctx.fillStyle=c.kTop;
-    dia(cx,cy,hw+.6,hh+.35);ctx.fill();     // slight overlap hides hairline seams
-  }
-  // The soft edge the flat-iso look depends on. Stroking each tile separately
-  // cost half the frame rate, so every outline goes into one path and one call.
-  if(cam.s>.34){
-    ctx.strokeStyle='rgba(0,0,0,.10)';ctx.lineWidth=1;
-    ctx.beginPath();
-    for(const c of vis){
-      if(c.wave) continue;                // open water reads better with no grid on it
-      const cx=c._x, cy=c._y;
-      ctx.moveTo(cx,cy-hh);ctx.lineTo(cx+hw,cy);ctx.lineTo(cx,cy+hh);ctx.lineTo(cx-hw,cy);ctx.closePath();
-    }
-    ctx.stroke();
-  }
-
-  /* ---- surf along the shore, and a glitter path under the sun ---- */
-  ctx.save();
-  const glitter=L.isDay&&L.above>.05;
-  for(const c of vis){
-    if(!c.wave) continue;
-    const cx=c._x, cy=c._y;
-    if(c.shore){
-      ctx.globalAlpha=(.12+.12*Math.sin(now/640+(c.x+c.y)*.85))*(.35+.65*L.day);
-      ctx.fillStyle='#eafcff';
-      dia(cx,cy,hw*.94,hh*.94);ctx.fill();
-    }
-    if(glitter){
-      const gl=Math.max(0,1-Math.abs(cx-sunX)/(W*.30))*L.above;
-      if(gl>.03){
-        ctx.globalAlpha=gl*.18*(.30+.70*Math.abs(Math.sin(now/380+(c.x+c.y)*.9)));
-        ctx.fillStyle='#fff6d2';
-        dia(cx,cy,hw*.30,hh*.30);ctx.fill();
-      }
-    }
-  }
-  ctx.restore();
-
-  /* ---- drifting cloud shadows: makes G.cloud (which already cuts solar) visible ---- */
-  if(L.isDay&&G.cloud>.06){
-    ctx.save();
-    for(let i=0;i<3;i++){
-      const t2=now/(11000+i*3900)+i*2.1;
-      const px=(((t2%1.9)/1.9)*1.5-.25)*W, py=H*(.40+i*.13)+Math.sin(t2*2)*18;
-      const rx=W*(.30+i*.07);
-      const cg=ctx.createRadialGradient(px,py,0,px,py,rx);
-      const a=(clamp(G.cloud,0,1)*.26*L.day).toFixed(3);
-      cg.addColorStop(0,'rgba(8,32,50,'+a+')');
-      cg.addColorStop(.6,'rgba(8,32,50,'+(a*.55).toFixed(3)+')');
-      cg.addColorStop(1,'rgba(8,32,50,0)');
-      ctx.fillStyle=cg;
-      ctx.beginPath();ctx.ellipse(px,py,rx,rx*.36,0,0,7);ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  /* ---- cast shadows, then decor and buildings ---- */
-  const propMap={};
-  for(const q of props) (propMap[q.y*MW+q.x]=propMap[q.y*MW+q.x]||[]).push(q);
-
-  if(L.shA>0){
-    ctx.save();
-    ctx.globalAlpha=L.shA;
-    ctx.fillStyle='#08202e';
-    for(const c of vis){
-      const tall=c.b?(c.b.k==='wind'?26:c.b.k==='village'?15:c.b.k==='diesel'?18:8)
-                    :(propMap[c.y*MW+c.x]?9:0);
-      if(!tall) continue;
-      const len=tall*L.shLen*cam.s*.42;
-      const dx=L.shDir*len, dy=len*.30;
-      ctx.beginPath();
-      ctx.ellipse(c._x+dx*.5, c._y+dy*.5,
-                  hw*.46+Math.abs(dx)*.5, hh*.54,
-                  Math.atan2(dy,dx)*.30, 0, 7);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  ctx=litCtx;                         // everything below picks up the light
-  ctx.save();
-  for(const c of vis){
-    const cx=c._x, cy=c._y;
-    ctx.save();ctx.translate(cx,cy);ctx.scale(cam.s,cam.s);ctx.translate(-cx,-cy);
+    const cxp=p.x, cyp=p.y+TH/2*cam.s-z;
+    if(cxp<-110||cxp>W+110||cyp<-140||cyp>H+120) continue;
+    ctx.save();ctx.translate(cxp,cyp);ctx.scale(cam.s,cam.s);ctx.translate(-cxp,-cyp);
     const pr=propMap[c.y*MW+c.x];
     if(pr&&!c.b) for(const q of pr){
-      if(q.k==='palm') drawPalm(cx+q.o,cy+2,q.s,q.x+q.y);
-      else if(q.k==='rock') drawRock(cx+q.o,cy+2,q.s);
-      else if(q.k==='cane') drawCane(cx,cy+2);
+      if(q.k==='palm') drawPalm(cxp+q.o,cyp+2,q.s,q.x+q.y);
+      else if(q.k==='rock') drawRock(cxp+q.o,cyp+2,q.s);
+      else if(q.k==='cane') drawCane(cxp,cyp+2);
     }
     if(c.b){
       const b=c.b;
-      // buildings pop in with a little overshoot when first placed
-      if(b.grow!==undefined&&b.grow<1){
+      if(b.grow!==undefined&&b.grow<1){          // pops in with a little overshoot
         b.grow=Math.min(1,b.grow+DT*3.4);
         const e=1+Math.sin(b.grow*Math.PI)*.28;
-        ctx.translate(cx,cy);ctx.scale(e,e);ctx.translate(-cx,-cy);
+        ctx.translate(cxp,cyp);ctx.scale(e,e);ctx.translate(-cxp,-cyp);
       }
-      if(b.k==='village') drawVillage(cx,cy,b);
-      else if(b.k==='diesel') drawDiesel(cx,cy,b);
-      else if(b.k==='solar') drawSolar(cx,cy,b);
-      else if(b.k==='wind') drawWind(cx,cy,b);
-      else if(b.k==='batt') drawBatt(cx,cy,b);
-      else if(b.k==='tree') drawPalm(cx,cy+2,1.1,c.x+c.y);
+      if(b.k==='village') drawVillage(cxp,cyp,b);
+      else if(b.k==='diesel') drawDiesel(cxp,cyp,b);
+      else if(b.k==='solar') drawSolar(cxp,cyp,b);
+      else if(b.k==='wind') drawWind(cxp,cyp,b);
+      else if(b.k==='batt') drawBatt(cxp,cyp,b);
+      else if(b.k==='tree') drawPalm(cxp,cyp+2,1.1,c.x+c.y);
     }
     ctx.restore();
   }
   ctx.restore();
-  ctx=rawCtx;
 
-  /* ---- hover marker on top of everything it belongs to ---- */
-  if(hover&&hover._x!==undefined){
-    const ok=canBuild(hover,G.tool).ok;
-    ctx.save();
-    ctx.globalAlpha=.55+.20*Math.sin(now/220);
-    ctx.fillStyle=ok?'rgba(127,209,193,.42)':'rgba(232,80,58,.42)';
-    dia(hover._x,hover._y,hw,hh);ctx.fill();
-    ctx.strokeStyle=ok?'#7FD1C1':'#E8503A';ctx.lineWidth=2.4;ctx.stroke();
-    ctx.restore();
-  }
+  // day/night tint
+  const t=tint();
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle=\`rgba(\${t.col[0]},\${t.col[1]},\${t.col[2]},\${t.a})\`;
+  ctx.fillRect(0,0,W,H);
 
-  /* ---- rain ---- */
+  // rain
   if(G.storm>0){
     ctx.strokeStyle='rgba(180,220,255,.35)';ctx.lineWidth=1.2;
-    ctx.beginPath();
     for(let i=0;i<90;i++){
       const x=(i*173+now*.9)%W, y=(i*97+now*1.6)%H;
-      ctx.moveTo(x,y);ctx.lineTo(x-5,y+13);
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-5,y+13);ctx.stroke();
     }
-    ctx.stroke();
   }
-
   drawFx(DT);
-
-  /* ---- vignette: only after dark, where it actually reads. A full-screen
-     composite every frame is pure fill rate, and by day it was invisible. ---- */
-  if(L.day<.8){ ctx.fillStyle=vigGrad;ctx.fillRect(0,0,W,H); }
-
+  // wind gauge
   drawWindGauge();
 }
 function drawWindGauge(){
