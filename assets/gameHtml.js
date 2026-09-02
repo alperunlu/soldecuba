@@ -87,6 +87,19 @@ canvas{display:block;position:fixed;inset:0;}
 #zoom button{width:34px;height:34px;border-radius:9px;border:2px solid var(--line);
   background:#101E27cc;color:var(--sand);font-size:16px;font-family:var(--font);font-weight:900;backdrop-filter:blur(4px);}
 
+/* ---------- pause ---------- */
+/* A dedicated, always-reachable control — distinct from the pausing that
+   already happens implicitly behind event/help sheets. Tapping anywhere on
+   the overlay resumes, so there is only one thing to teach the player. */
+#pauseScreen{position:fixed;inset:0;z-index:6;display:none;align-items:center;justify-content:center;
+  background:#050d12cc;backdrop-filter:blur(2px);pointer-events:auto;}
+#pauseScreen.show{display:flex}
+#pauseScreen .pcard{text-align:center;padding:22px 30px;border:2px solid var(--sun);border-radius:16px;
+  background:#101E27ee;}
+#pauseScreen .pcard b{display:block;font-family:var(--font);font-weight:900;font-size:20px;
+  letter-spacing:.08em;color:var(--sun);}
+#pauseScreen .pcard span{display:block;margin-top:6px;font-size:11.5px;opacity:.7;font-weight:600;}
+
 /* ---------- modal ---------- */
 /* building panel: a bottom sheet, so the island stays visible behind it */
 #info{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:0 8px
@@ -144,11 +157,11 @@ canvas{display:block;position:fixed;inset:0;}
 <div id="hud">
   <div id="top">
     <div id="stats">
-      <div class="stat" style="--v:var(--sun)"><div class="k">Peso</div><div class="n disp" id="sPeso">500</div></div>
-      <div class="stat" style="--v:var(--mint)"><div class="k">Supply</div><div class="n disp" id="sProd">0<small> MW</small></div></div>
-      <div class="stat" style="--v:var(--coral)"><div class="k">Demand</div><div class="n disp" id="sDem">0<small> MW</small></div></div>
-      <div class="stat" style="--v:#9BD3E8"><div class="k">People</div><div class="n disp" id="sPop">0</div></div>
-      <div class="stat" style="--v:#C8A2FF"><div class="k">Day</div><div class="n disp" id="sDay">1<small> 06:00</small></div></div>
+      <div class="stat" style="--v:var(--sun)"><div class="k" data-t="hud.peso">Peso</div><div class="n disp" id="sPeso">500</div></div>
+      <div class="stat" style="--v:var(--mint)"><div class="k" data-t="hud.supply">Supply</div><div class="n disp" id="sProd">0<small> MW</small></div></div>
+      <div class="stat" style="--v:var(--coral)"><div class="k" data-t="hud.demand">Demand</div><div class="n disp" id="sDem">0<small> MW</small></div></div>
+      <div class="stat" style="--v:#9BD3E8"><div class="k" data-t="hud.people">People</div><div class="n disp" id="sPop">0</div></div>
+      <div class="stat" style="--v:#C8A2FF"><div class="k" data-t="hud.day">Day</div><div class="n disp" id="sDay">1<small> 06:00</small></div></div>
     </div>
     <div id="bars">
       <div class="gauge"><b id="tHap">HAPPINESS 50%</b><div class="bar"><i id="bHap" style="background:var(--sun)"></i></div></div>
@@ -167,9 +180,12 @@ canvas{display:block;position:fixed;inset:0;}
 
 <div id="zoom">
   <button id="mute" aria-label="Sound">🔊</button>
+  <button id="pauseBtn" aria-label="Pause">⏸</button>
   <button id="help" aria-label="How to play">?</button>
   <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
 </div>
+
+<div id="pauseScreen"><div class="pcard"><b data-t="pz.title">PAUSED</b><span data-t="pz.hint">Tap anywhere to resume</span></div></div>
 
 <div id="info" class="hide">
   <div class="ipanel">
@@ -194,11 +210,223 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const ri=(a,b)=>Math.floor(rnd(a,b+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const fmt=n=>Math.round(n).toLocaleString('en-US');
+
+/* ---------- language ----------
+   window.__LANG__ is written in by the native shell before this script runs.
+   navigator.language is NOT trusted on its own: inside an iOS WKWebView it
+   reports the APP's resolved localisation rather than the device language, so
+   a bundle that doesn't declare Turkish reads as "en" on a Turkish phone. It
+   is only the fallback for opening this file directly in a browser. */
+const LANG=(function(){
+  let l=window.__LANG__;
+  if(!l){ try{ l=(navigator.language||'en').slice(0,2).toLowerCase(); }catch(e){ l='en'; } }
+  return l==='tr'?'tr':'en';
+})();
+/* Turkish needs lang on the root element, or CSS text-transform:uppercase
+   turns "i" into "I" instead of "İ" — and this UI uppercases a lot of labels. */
+document.documentElement.lang=LANG;
+
+const fmt=n=>Math.round(n).toLocaleString(LANG==='tr'?'tr-TR':'en-US');
 // Compact form for the two HUD counters that can run into six digits.
 const fmtShort=n=> n<10000 ? fmt(n)
-  : n<1e6 ? (n/1000).toFixed(n<1e5?1:0)+'k'
+  : n<1e6 ? (n/1000).toFixed(n<1e5?1:0)+(LANG==='tr'?' B':'k')
   : (n/1e6).toFixed(1)+'M';
+
+/* Strings, grouped by where they appear. Placeholders are {0},{1}. A missing
+   key falls back to English rather than showing the raw key, so a partial
+   translation degrades quietly instead of looking broken. */
+const STR={
+en:{
+  'b.solar':'Solar','b.solar.sub':'Panel',
+  'b.solar.info':'Produces by day. +15% on sand (no shade), +10% on hills.',
+  'b.wind':'Wind','b.wind.sub':'Turbine',
+  'b.wind.info':'+30% on coast, +35% on hills/mountains. Adjacent turbines reduce each other.',
+  'b.batt':'Battery','b.batt.sub':'Storage',
+  'b.batt.info':'Stores surplus by day, feeds cities at night.',
+  'b.tree':'Palm','b.tree.sub':'Park',
+  'b.tree.info':'Absorbs pollution, makes people happy.',
+  'b.bio':'Biogás','b.bio.sub':'Cane',
+  'b.bio.info':'Burns cane waste, so it runs day and night — but it does smoke a little.',
+  'b.hydro':'Reservoir','b.hydro.sub':'Pumped',
+  'b.hydro.info':'A reservoir up on the heights. One holds what several batteries do.',
+  'b.offsh':'Offshore','b.offsh.sub':'Sea wind',
+  'b.offsh.info':'Built out in the shallows, where the wind never drops.',
+  'ch0.flavor':'A small coastal town, dark and diesel-choked. A gentle start to prove clean energy works.',
+  'ch1.flavor':'A busier bay with more mouths to feed. Demand is rising and the storms come sooner.',
+  'ch2.flavor':'High in the hills, the wind is fierce and so are the hurricanes. Build wisely.',
+  'ch3.flavor':'The capital. Every soul on the island is watching — light it up for good.',
+  'no.generic':'—','no.locked':'Unlocks in a later chapter','no.occupied':'Occupied',
+  'no.seaOnly':'Offshore turbines go in the water','no.deep':'Too deep out here',
+  'no.water':"Can't build on water",'no.jungle':"Don't touch the jungle",
+  'no.palm':"Palm won't grow here",'no.high':'A reservoir needs high ground',
+  'no.pesos':'Not enough pesos','no.allowed':'Not allowed',
+  'ok.wind':'Great wind spot! +%{0}','ok.sun':'Sunny spot! +%{0}',
+  'up.full':'Already at full capacity','up.noCity':"Can't demolish a city!",
+  'up.diesel':'Diesel plant shut down! Air is clearing 🌬️',
+  'up.sold':'Demolished, half refunded','up.lv':'Lv',
+  'w.storm':'⚠️ HURRICANE INCOMING — turbines stopped!','w.stormEnd':'Storm cleared ☀️',
+  'w.town':'🏘️ New town founded: {0}','w.fuelBill':'Diesel fuel bill paid 💸',
+  'w.record':'🏆 New record: {0} days!','w.tankerEnd':'The tanker deal has run out',
+  'w.loanPaid':'Loan repaid in full',
+  'e.tanker.t':'A tanker off Havana',
+  'e.tanker.b':'An American energy broker has anchored a fuel tanker in the bay. Thirty days of diesel, he says, at a price that is barely a price at all. His people would like to be helpful. They would also like a say in what you build next.',
+  'e.tanker.a':'Take the fuel','e.tanker.ar':'The tanker unloads. The stacks are smoking again 🛢️',
+  'e.tanker.bb':'Send him back','e.tanker.br':'The tanker leaves. The lights stay low for a while.',
+  'e.harvest.t':'The cane harvest is in',
+  'e.harvest.b':'The mills are buried in bagasse. It can be trucked to the burners, or it can be sold to the co-operatives, who will pay cash today.',
+  'e.harvest.a':'Burn it for power','e.harvest.ar':'Cane waste heading to the burners 🌾',
+  'e.harvest.bb':'Sell the surplus','e.harvest.br':'Bagasse sold — +420 ₱',
+  'e.blackout.t':'Not enough to go around',
+  'e.blackout.b':'Tonight there is less power than there are people who want it. The capital has the factories and the hospitals. The small towns have everybody else.',
+  'e.blackout.a':'Feed the capital','e.blackout.ar':'The capital stays lit. The countryside notices.',
+  'e.blackout.bb':'Share it evenly','e.blackout.br':'Everyone gets a little less, and nobody is singled out.',
+  'e.loan.t':'A line of credit',
+  'e.loan.b':'A development bank will advance you 900 pesos against next season. Repayment starts immediately and does not care what the weather does.',
+  'e.loan.a':'Take the loan','e.loan.ar':'900 ₱ advanced — repayments begin tomorrow',
+  'e.loan.bb':'Manage without','e.loan.br':'No debt. Tighter, but yours.',
+  'e.eng.t':'Your best engineer is leaving',
+  'e.eng.b':'She has an offer from a firm in Mexico, and she has trained half your crew. You can match the money, or you can watch a station lose its tuning.',
+  'e.eng.a':'Match the offer','e.eng.ar':'She stays. The crew stays with her.',
+  'e.eng.bb':'Let her go','e.eng.br':'Without her, a station drops to Lv {0}',
+  'e.fore.t':'The season turns',
+  'e.fore.b':'The forecasters are watching a system forming to the east. Bracing the turbines is not cheap, and the storm may yet go somewhere else.',
+  'e.fore.a':'Brace them now','e.fore.ar':'Turbines braced. Let it come.',
+  'e.fore.bb':'Take the chance','e.fore.br':'Nothing spent. Nothing secured.',
+  'hud.peso':'Peso','hud.supply':'Supply','hud.demand':'Demand','hud.people':'People','hud.day':'Day',
+  'hud.happy':'HAPPINESS','hud.green':'GREEN','hud.batt':'BATTERY',
+  'p.people':'People','p.power':'Power','p.close':'Close','p.diesel':'Diesel plant',
+  'p.output':'Output','p.fuel':'Fuel','p.smoke':'Smoke','p.high':'High','p.shut':'Shut it down',
+  'p.level':'Level','p.now':'Now','p.peak':'Peak','p.storage':'Storage','p.site':'Site',
+  'p.full':'Fully upgraded','p.upgrade':'Upgrade · {0} ₱','p.demolish':'Demolish',
+  'm.tagline':'Light up the island on sun and wind.',
+  'm.endless':'Endless Mode','m.continue':'Continue','m.start':'Start the campaign',
+  'm.chapters':'Chapters','m.how':'How to play','m.back':'Back',
+  'm.chTitle':'CHAPTERS','m.best':'Best streak: {0} days',
+  'm.goal':'Goal:','m.chOf':'Chapter {0} of {1}','m.noTarget':'No target — beat your record',
+  'm.endlessTitle':'ENDLESS<br><em>MODE</em>',
+  'm.endlessBody':'Every chapter is lit. Keep the island shining as long as you can. Best so far: <b>{0} days</b>.',
+  'm.survive':'Survive.','m.target':'Happiness {0}% · Green {1}% · Diesel ≤ {2}',
+  'm.rowTarget':'Happiness {0}% · Green {1}%',
+  'm.begin':'Begin','m.keep':'Keep Shining',
+  'h.title':'HOW TO<br><em>PLAY</em>',
+  'h.intro':'The island runs on noisy diesel. You are the new energy minister: harness <b>sun and wind</b>, light up the people and make them happy.',
+  'h.1':'Place <b>panels</b> on sand and hills — no shade, plenty of sun.',
+  'h.2':"Line <b>turbines</b> along the coast and on mountains — but don't put them side by side, they block the wind.",
+  'h.3':'<b>Storage</b> banks the surplus by day and feeds the cities at night.',
+  'h.4':'<b>Tap any building</b> to see how it is doing, upgrade it, or tear it down.',
+  'h.5':'Fail to meet demand and the lights go out, and people get upset.',
+  'h.6':"Once green energy is enough, <b>shut down the diesels</b> — that's the real fiesta.",
+  'h.7':'New kinds of station unlock as you win chapters.',
+  'h.ok':'Got it',
+  'r.win':'¡VIVA LA<br><em>ENERGÍA!</em>',
+  'r.winBody':"{0} is now fully lit by renewable energy. Turbines are spinning, panels are shining, and there's music in the squares. The last diesel stack has fallen silent.",
+  'r.day':'Day','r.pop':'People','r.settle':'{0} settlements',
+  'r.happy':'Happiness','r.green':'Green','r.treasury':'Treasury',
+  'r.next':'Next Chapter','r.results':'See Results',
+  'r.done':'CAMPAIGN<br><em>COMPLETE</em>',
+  'r.doneBody':'Every corner of Cuba now runs on sun and wind. Puerto Vista to Habana Libre — the whole island is shining.',
+  'r.doneEndless':'<b>Endless Mode</b> is unlocked. Keep the lights on as long as you can and chase your best streak.',
+  'r.enterEndless':'Enter Endless Mode',
+  'pz.title':'PAUSED','pz.hint':'Tap anywhere to resume',
+},
+tr:{
+  'b.solar':'Güneş','b.solar.sub':'Panel',
+  'b.solar.info':'Gündüz üretir. Kumda +%15 (gölge yok), tepelerde +%10.',
+  'b.wind':'Rüzgâr','b.wind.sub':'Türbin',
+  'b.wind.info':'Kıyıda +%30, tepe ve dağlarda +%35. Yan yana türbinler birbirinin rüzgârını keser.',
+  'b.batt':'Batarya','b.batt.sub':'Depo',
+  'b.batt.info':'Gündüz fazlayı biriktirir, gece şehirleri besler.',
+  'b.tree':'Palmiye','b.tree.sub':'Park',
+  'b.tree.info':'Kirliliği emer, halkı mutlu eder.',
+  'b.bio':'Biyogaz','b.bio.sub':'Kamış',
+  'b.bio.info':'Kamış atığı yakar, bu yüzden gece gündüz çalışır — ama azıcık da tütüyor.',
+  'b.hydro':'Gölet','b.hydro.sub':'Pompaj',
+  'b.hydro.info':'Yükseklerde bir gölet. Bir tanesi birkaç bataryanın işini görür.',
+  'b.offsh':'Açık Deniz','b.offsh.sub':'Deniz rüzgârı',
+  'b.offsh.info':'Sığ sulara kurulur; rüzgârın hiç kesilmediği yere.',
+  'ch0.flavor':'Küçük bir kıyı kasabası, karanlık ve mazot kokuyor. Temiz enerjinin işe yaradığını kanıtlamak için sakin bir başlangıç.',
+  'ch1.flavor':'Daha kalabalık bir körfez, doyurulacak daha çok boğaz. Talep yükseliyor ve fırtınalar daha erken geliyor.',
+  'ch2.flavor':'Tepelerin yükseğinde; rüzgâr da sert, kasırgalar da. Akıllı kur.',
+  'ch3.flavor':'Başkent. Adadaki herkes izliyor — burayı temelli aydınlat.',
+  'no.generic':'—','no.locked':'İleriki bir bölümde açılıyor','no.occupied':'Burası dolu',
+  'no.seaOnly':'Açık deniz türbini suya kurulur','no.deep':'Burası fazla derin',
+  'no.water':'Suya inşa edilemez','no.jungle':'Ormana dokunma',
+  'no.palm':'Palmiye burada yetişmez','no.high':'Gölet için yüksek arazi gerek',
+  'no.pesos':'Peso yetmiyor','no.allowed':'Buraya olmaz',
+  'ok.wind':'Harika rüzgâr noktası! +%{0}','ok.sun':'Güneşli nokta! +%{0}',
+  'up.full':'Zaten tam kapasitede','up.noCity':'Şehir yıkılmaz!',
+  'up.diesel':'Mazot santrali kapandı! Hava temizleniyor 🌬️',
+  'up.sold':'Yıkıldı, yarısı geri ödendi','up.lv':'Sv',
+  'w.storm':'⚠️ KASIRGA GELİYOR — türbinler durdu!','w.stormEnd':'Fırtına dindi ☀️',
+  'w.town':'🏘️ Yeni kasaba kuruldu: {0}','w.fuelBill':'Mazot faturası ödendi 💸',
+  'w.record':'🏆 Yeni rekor: {0} gün!','w.tankerEnd':'Tanker anlaşması bitti',
+  'w.loanPaid':'Kredi tamamen kapandı',
+  'e.tanker.t':'Havana açıklarında bir tanker',
+  'e.tanker.b':'Amerikalı bir enerji simsarı körfeze yakıt tankeri demirledi. Otuz günlük mazot, diyor, neredeyse fiyat sayılmayacak bir fiyata. Adamları yardımcı olmak istiyor. Bundan sonra ne inşa edeceğinde de söz sahibi olmak istiyorlar.',
+  'e.tanker.a':'Yakıtı al','e.tanker.ar':'Tanker boşaltıyor. Bacalar yine tütüyor 🛢️',
+  'e.tanker.bb':'Geri yolla','e.tanker.br':'Tanker gidiyor. Işıklar bir süre kısık kalacak.',
+  'e.harvest.t':'Kamış hasadı toplandı',
+  'e.harvest.b':'Değirmenler bagasa boğuldu. Ya kazanlara taşınır, ya da bugün peşin ödeyecek kooperatiflere satılır.',
+  'e.harvest.a':'Enerji için yak','e.harvest.ar':'Kamış atığı kazanlara gidiyor 🌾',
+  'e.harvest.bb':'Fazlasını sat','e.harvest.br':'Bagas satıldı — +420 ₱',
+  'e.blackout.t':'Herkese yetmiyor',
+  'e.blackout.b':'Bu gece elektrik, isteyen insan sayısından az. Başkentte fabrikalar ve hastaneler var. Küçük kasabalarda ise geri kalan herkes.',
+  'e.blackout.a':'Başkenti besle','e.blackout.ar':'Başkent aydınlık kaldı. Taşra bunu fark etti.',
+  'e.blackout.bb':'Eşit paylaştır','e.blackout.br':'Herkese biraz daha az düştü, ama kimse ayrı tutulmadı.',
+  'e.loan.t':'Bir kredi limiti',
+  'e.loan.b':'Bir kalkınma bankası, gelecek sezona karşılık sana 900 peso avans verecek. Geri ödeme hemen başlıyor ve havanın ne yaptığı umurunda değil.',
+  'e.loan.a':'Krediyi al','e.loan.ar':'900 ₱ avans verildi — taksitler yarın başlıyor',
+  'e.loan.bb':'Kredisiz idare et','e.loan.br':'Borç yok. Daha sıkışık ama senin.',
+  'e.eng.t':'En iyi mühendisin gidiyor',
+  'e.eng.b':"Meksika'daki bir firmadan teklif almış ve ekibinin yarısını o yetiştirdi. Ya parayı denkleştirirsin, ya da bir santralin ayarının bozuluşunu izlersin.",
+  'e.eng.a':'Teklifi denkleştir','e.eng.ar':'Kalıyor. Ekip de onunla kalıyor.',
+  'e.eng.bb':'Bırak gitsin','e.eng.br':'O olmayınca bir santral Sv {0} seviyesine düştü',
+  'e.fore.t':'Mevsim dönüyor',
+  'e.fore.b':'Meteorologlar doğuda oluşan bir sistemi izliyor. Türbinleri sağlamlaştırmak ucuz değil ve fırtına başka yere de gidebilir.',
+  'e.fore.a':'Şimdi sağlamlaştır','e.fore.ar':'Türbinler sağlamlaştırıldı. Varsın gelsin.',
+  'e.fore.bb':'Şansını dene','e.fore.br':'Hiç harcanmadı. Hiç güvenceye alınmadı.',
+  'hud.peso':'Peso','hud.supply':'Üretim','hud.demand':'Talep','hud.people':'Nüfus','hud.day':'Gün',
+  'hud.happy':'MUTLULUK','hud.green':'YEŞİL','hud.batt':'BATARYA',
+  'p.people':'Nüfus','p.power':'Elektrik','p.close':'Kapat','p.diesel':'Mazot santrali',
+  'p.output':'Üretim','p.fuel':'Yakıt','p.smoke':'Duman','p.high':'Yüksek','p.shut':'Kapat gitsin',
+  'p.level':'Seviye','p.now':'Şu an','p.peak':'Tepe','p.storage':'Depolama','p.site':'Konum',
+  'p.full':'Tam yükseltildi','p.upgrade':'Yükselt · {0} ₱','p.demolish':'Yık',
+  'm.tagline':'Adayı güneş ve rüzgârla aydınlat.',
+  'm.endless':'Sonsuz Mod','m.continue':'Devam et','m.start':'Kampanyayı başlat',
+  'm.chapters':'Bölümler','m.how':'Nasıl oynanır','m.back':'Geri',
+  'm.chTitle':'BÖLÜMLER','m.best':'En iyi seri: {0} gün',
+  'm.goal':'Hedef:','m.chOf':'Bölüm {0} / {1}','m.noTarget':'Hedef yok — rekorunu kır',
+  'm.endlessTitle':'SONSUZ<br><em>MOD</em>',
+  'm.endlessBody':'Bütün bölümler aydınlandı. Adayı elinden geldiğince uzun süre ışıl ışıl tut. Şimdiye kadarki en iyisi: <b>{0} gün</b>.',
+  'm.survive':'Ayakta kal.','m.target':'Mutluluk %{0} · Yeşil %{1} · Mazot ≤ {2}',
+  'm.rowTarget':'Mutluluk %{0} · Yeşil %{1}',
+  'm.begin':'Başla','m.keep':'Işıldamaya devam',
+  'h.title':'NASIL<br><em>OYNANIR</em>',
+  'h.intro':'Ada gürültülü mazotla dönüyor. Yeni enerji bakanı sensin: <b>güneşi ve rüzgârı</b> topla, halkı aydınlat ve mutlu et.',
+  'h.1':'<b>Panelleri</b> kuma ve tepelere koy — gölge yok, güneş bol.',
+  'h.2':'<b>Türbinleri</b> kıyı boyunca ve dağlara diz — ama yan yana koyma, birbirlerinin rüzgârını keserler.',
+  'h.3':'<b>Depolama</b> gündüz fazlayı biriktirir, gece şehirleri besler.',
+  'h.4':'<b>Herhangi bir binaya dokun</b>; durumunu gör, yükselt ya da yık.',
+  'h.5':'Talebi karşılayamazsan ışıklar söner ve halk küser.',
+  'h.6':'Yeşil enerji yettiğinde <b>mazot santrallerini kapat</b> — asıl fiesta o.',
+  'h.7':'Bölümleri kazandıkça yeni santral türleri açılır.',
+  'h.ok':'Anladım',
+  'r.win':'¡VIVA LA<br><em>ENERGÍA!</em>',
+  'r.winBody':'{0} artık tamamen yenilenebilir enerjiyle aydınlanıyor. Türbinler dönüyor, paneller parlıyor ve meydanlarda müzik var. Son mazot bacası da sustu.',
+  'r.day':'Gün','r.pop':'Nüfus','r.settle':'{0} yerleşim',
+  'r.happy':'Mutluluk','r.green':'Yeşil','r.treasury':'Hazine',
+  'r.next':'Sonraki Bölüm','r.results':'Sonuçları Gör',
+  'r.done':'KAMPANYA<br><em>TAMAMLANDI</em>',
+  'r.doneBody':"Küba'nın her köşesi artık güneş ve rüzgârla dönüyor. Puerto Vista'dan Habana Libre'ye — bütün ada ışıl ışıl.",
+  'r.doneEndless':'<b>Sonsuz Mod</b> açıldı. Işıkları elinden geldiğince uzun süre yanık tut ve rekorunu kovala.',
+  'r.enterEndless':'Sonsuz Moda Geç',
+  'pz.title':'DURAKLADI','pz.hint':'Devam için ekrana dokun',
+}};
+function t(k,...a){
+  const s=(STR[LANG]&&STR[LANG][k])!==undefined?STR[LANG][k]:STR.en[k];
+  if(s===undefined) return k;
+  return a.length?s.replace(/\\{(\\d)\\}/g,(m,i)=>a[+i]):s;
+}
 
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 let DPR=1,W=0,H=0;
@@ -270,22 +498,20 @@ const at=(x,y)=>(x<0||y<0||x>=MW||y>=MH)?null:map[y][x];
 const land=c=>c&&T[c.t].land>0;
 
 /* ---------- buildings ---------- */
+/* Display text lives in STR under b.*, so each building is named once per
+   language instead of once per call site. */
 const DEFS={
-  solar :{nm:'Solar',   sub:'Panel',    cost:130, c:'#f0b429', peak:4,   unlock:0,
-          info:'Produces by day. +15% on sand (no shade), +10% on hills.'},
-  wind  :{nm:'Wind',    sub:'Turbine',  cost:245, c:'#7FD1C1', peak:7,   unlock:0,
-          info:'+30% on coast, +35% on hills/mountains. Adjacent turbines reduce each other.'},
-  batt  :{nm:'Battery', sub:'Storage',  cost:200, c:'#9BD3E8', cap:45, rate:9, unlock:0,
-          info:'Stores surplus by day, feeds cities at night.'},
-  tree  :{nm:'Palm',    sub:'Park',     cost:45,  c:'#2E7D32', peak:0,   unlock:0,
-          info:'Absorbs pollution, makes people happy.'},
-  bio   :{nm:'Biogás',  sub:'Cane',     cost:290, c:'#A8C93F', peak:3.4, unlock:1,
-          info:'Burns cane waste, so it runs day and night — but it does smoke a little.'},
-  hydro :{nm:'Reservoir',sub:'Pumped',  cost:520, c:'#6FB7D6', cap:180, rate:26, unlock:2,
-          info:'A reservoir up on the heights. One holds what several batteries do.'},
-  offsh :{nm:'Offshore',sub:'Sea wind', cost:430, c:'#4FD1E8', peak:11,  unlock:3,
-          info:'Built out in the shallows, where the wind never drops.'},
+  solar :{cost:130, c:'#f0b429', peak:4,   unlock:0},
+  wind  :{cost:245, c:'#7FD1C1', peak:7,   unlock:0},
+  batt  :{cost:200, c:'#9BD3E8', cap:45, rate:9, unlock:0},
+  tree  :{cost:45,  c:'#2E7D32', peak:0,   unlock:0},
+  bio   :{cost:290, c:'#A8C93F', peak:3.4, unlock:1},
+  hydro :{cost:520, c:'#6FB7D6', cap:180, rate:26, unlock:2},
+  offsh :{cost:430, c:'#4FD1E8', peak:11,  unlock:3},
 };
+const dNm  =k=>t('b.'+k);
+const dSub =k=>t('b.'+k+'.sub');
+const dInfo=k=>t('b.'+k+'.info');
 // Level 1 is what you build; 2 and 3 are bought later on the building itself.
 const LVLMUL=[1,1.42,1.86];
 const LVLCOST=[0,.80,1.30];
@@ -299,20 +525,22 @@ function battRate(){ let r=0; for(const b of G.builds) if(b.k==='batt'||b.k==='h
 const NAMES=['La Habana','Viñales','Trinidad','Cienfuegos','Santiago','Varadero','Baracoa','Camagüey','Holguín','Matanzas','Remedios','Gibara'];
 
 /* ---------- chapters ---------- */
+/* Place names are Spanish and stay Spanish; only the flavour text translates. */
 const CHAPTERS=[
-  {name:'Puerto Vista', flavor:'A small coastal town, dark and diesel-choked. A gentle start to prove clean energy works.',
+  {name:'Puerto Vista',
    startPeso:500, startVillages:3, startDiesels:2, targetHappy:90, targetGreen:.95, maxDiesels:0,
    eventMods:{stormMul:1, demandMul:1}},
-  {name:'Bahía Verde', flavor:'A busier bay with more mouths to feed. Demand is rising and the storms come sooner.',
+  {name:'Bahía Verde',
    startPeso:450, startVillages:4, startDiesels:3, targetHappy:92, targetGreen:.96, maxDiesels:0,
    eventMods:{stormMul:.85, demandMul:1.15}},
-  {name:'Sierra Alta', flavor:'High in the hills, the wind is fierce and so are the hurricanes. Build wisely.',
+  {name:'Sierra Alta',
    startPeso:400, startVillages:4, startDiesels:3, targetHappy:94, targetGreen:.97, maxDiesels:0,
    eventMods:{stormMul:.7, demandMul:1.25}},
-  {name:'Habana Libre', flavor:'The capital. Every soul on the island is watching — light it up for good.',
+  {name:'Habana Libre',
    startPeso:350, startVillages:5, startDiesels:4, targetHappy:96, targetGreen:.98, maxDiesels:0,
    eventMods:{stormMul:.55, demandMul:1.4}},
 ];
+const chFlavor=i=>t('ch'+i+'.flavor');
 const curMods=()=>(CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1]).eventMods;
 
 /* ---------- game state ---------- */
@@ -400,6 +628,9 @@ function newGame(){
   G.peso=ch.startPeso;G.hour=6;G.day=1;G.happy=50;G.pollution=0;G.battery=0;
   G.villages=[];G.diesels=[];G.builds=[];G.nameI=0;G.won=false;G.blackout=0;
   G.dayGreen={g:0,t:0};G.greenDay=0;G.storm=0;G.stormNext=rnd(90,150)*curMods().stormMul;
+  // not "started" again until the chapter card's Begin is pressed — otherwise the
+  // clock quietly ticks behind the intro/next-chapter sheet before the player sees it
+  G.started=false;
   G.paused=false;G.eventCd=4;G.seen=[];G.debt=0;G.debtDays=0;G.freeFuel=0;G.cheapCane=0;
   for(let i=0;i<ch.startVillages;i++) spawnVillage();
   for(let i=0;i<ch.startDiesels;i++) spawnDiesel();
@@ -451,21 +682,21 @@ function zOf(c){
 
 /* ---------- placement rules ---------- */
 function canBuild(c,tool){
-  if(!c) return {ok:false,why:'—'};
+  if(!c) return {ok:false,why:t('no.generic')};
   const d=DEFS[tool];
-  if(!d) return {ok:false,why:'—'};
-  if(d.unlock>G.chapter) return {ok:false,why:'Unlocks in a later chapter'};
-  if(c.b) return {ok:false,why:'Occupied'};
+  if(!d) return {ok:false,why:t('no.generic')};
+  if(d.unlock>G.chapter) return {ok:false,why:t('no.locked')};
+  if(c.b) return {ok:false,why:t('no.occupied')};
   if(tool==='offsh'){
-    if(land(c)) return {ok:false,why:'Offshore turbines go in the water'};
-    if(c.t==='deep') return {ok:false,why:'Too deep out here'};
+    if(land(c)) return {ok:false,why:t('no.seaOnly')};
+    if(c.t==='deep') return {ok:false,why:t('no.deep')};
   }else{
-    if(!land(c)) return {ok:false,why:"Can't build on water"};
-    if(tool!=='tree'&&c.t==='jung') return {ok:false,why:"Don't touch the jungle"};
-    if(tool==='tree'&&(c.t==='mount'||c.t==='hill')) return {ok:false,why:"Palm won't grow here"};
-    if(tool==='hydro'&&c.t!=='hill'&&c.t!=='mount') return {ok:false,why:'A reservoir needs high ground'};
+    if(!land(c)) return {ok:false,why:t('no.water')};
+    if(tool!=='tree'&&c.t==='jung') return {ok:false,why:t('no.jungle')};
+    if(tool==='tree'&&(c.t==='mount'||c.t==='hill')) return {ok:false,why:t('no.palm')};
+    if(tool==='hydro'&&c.t!=='hill'&&c.t!=='mount') return {ok:false,why:t('no.high')};
   }
-  if(G.peso<d.cost) return {ok:false,why:'Not enough pesos'};
+  if(G.peso<d.cost) return {ok:false,why:t('no.pesos')};
   return {ok:true,why:''};
 }
 function solarFactor(c){
@@ -490,7 +721,7 @@ function windFactor(c){
 function build(c){
   if(c&&c.b){ openInfo(c); return; }        // tapping a building opens its panel
   const t=G.tool, chk=canBuild(c,t);
-  if(!chk.ok){ toast(chk.why||'Not allowed','#E8503A'); beep(160,.06); return; }
+  if(!chk.ok){ toast(chk.why||t('no.allowed'),'#E8503A'); beep(160,.06); return; }
   const d=DEFS[t];
   G.peso-=d.cost;
   const b={x:c.x,y:c.y,k:t,lvl:1,spin:rnd(0,6.3),out:0,age:0,grow:0,
@@ -499,35 +730,35 @@ function build(c){
   sfxPlace();
   ring(c, d.c); dust(c,7);
   burst(c, (t==='wind'||t==='offsh')?'💨':t==='solar'?'☀️':t==='batt'?'🔋':t==='hydro'?'💧':t==='bio'?'🌾':'🌴',3);
-  if((t==='wind'||t==='offsh')&&b.eff>1.35) toast('Great wind spot! +%'+Math.round((b.eff-1)*100),'#7FD1C1');
-  if(t==='solar'&&b.eff>1.2) toast('Sunny spot! +%'+Math.round((b.eff-1)*100),'#FFC847');
+  if((t==='wind'||t==='offsh')&&b.eff>1.35) toast(t('ok.wind',Math.round((b.eff-1)*100)),'#7FD1C1');
+  if(t==='solar'&&b.eff>1.2) toast(t('ok.sun',Math.round((b.eff-1)*100)),'#FFC847');
   render();
 }
 function upgradeBuilding(c){
   const b=c.b; if(!b) return;
   const lv=b.lvl||1;
-  if(lv>=MAXLVL){ toast('Already at full capacity','#FFC847'); return; }
+  if(lv>=MAXLVL){ toast(t('up.full'),'#FFC847'); return; }
   const cost=upCost(b);
-  if(G.peso<cost){ toast('Not enough pesos','#E8503A'); beep(160,.06); return; }
+  if(G.peso<cost){ toast(t('no.pesos'),'#E8503A'); beep(160,.06); return; }
   G.peso-=cost; b.lvl=lv+1; b.grow=0;
   sfxPlace(); ring(c,DEFS[b.k].c); dust(c,6);
-  popup(c,'Lv '+b.lvl,DEFS[b.k].c);
+  popup(c,t('up.lv')+' '+b.lvl,DEFS[b.k].c);
   openInfo(c);
 }
 function demolish(c){
   const b=c.b; if(!b) return;
-  if(b.k==='village'){ toast("Can't demolish a city!",'#E8503A'); return; }
+  if(b.k==='village'){ toast(t('up.noCity'),'#E8503A'); return; }
   if(b.k==='diesel'){
     G.diesels=G.diesels.filter(d=>d!==b);
     G.happy=clamp(G.happy+7,0,100);
-    toast('Diesel plant shut down! Air is clearing 🌬️','#7FD1C1');
+    toast(t('up.diesel'),'#7FD1C1');
     burst(c,'🎉',7);
   }else{
     const back=Math.round(DEFS[b.k].cost*.5*(b.lvl||1));
     G.peso+=back;
     G.builds=G.builds.filter(x=>x!==b);
     popup(c,'+'+back+'₱','#FFC847'); dust(c,9,'#a89a80');
-    toast('Demolished, half refunded','#FFC847');
+    toast(t('up.sold'),'#FFC847');
   }
   c.b=null; beep(300,.05); closeInfo(); render();
 }
@@ -549,8 +780,8 @@ function tickHour(dt){
   G.stormNext-=dt;
   if(G.stormNext<=0&&G.storm<=0){ G.storm=rnd(4,7); G.stormNext=rnd(110,190)*curMods().stormMul;
     G.shake=1;
-    toast('⚠️ HURRICANE INCOMING — turbines stopped!','#E8503A','#3a0f0f'); beep(90,.3); }
-  if(G.storm>0){ G.storm-=dt; G.wind=1.6; if(G.storm<=0) toast('Storm cleared ☀️','#7FD1C1'); }
+    toast(t('w.storm'),'#E8503A','#3a0f0f'); beep(90,.3); }
+  if(G.storm>0){ G.storm-=dt; G.wind=1.6; if(G.storm<=0) toast(t('w.stormEnd'),'#7FD1C1'); }
   if(G.braced>0) G.braced-=dt/24;
   G.shake=Math.max(0,(G.shake||0)-dt*.55);
 
@@ -629,10 +860,10 @@ function endOfDay(){
   }
   if(G.happy>66 && G.villages.length<10 && G.day%2===0){
     const v=spawnVillage();
-    if(v){ toast('🏘️ New town founded: '+v.name,'#9BD3E8'); }
+    if(v){ toast(t('w.town',v.name),'#9BD3E8'); }
   }
   if(G.day%3===0 && G.diesels.length){
-    toast('Diesel fuel bill paid 💸','#E8503A');
+    toast(t('w.fuelBill'),'#E8503A');
   }
   if(G.villages.length){
     let big=G.villages[0];
@@ -650,14 +881,14 @@ function endOfDay(){
     if(G.happy>=90 && G.greenDay>=.95) G.endlessScore++; else G.endlessScore=0;
     if(G.endlessScore>G.endlessBest){
       G.endlessBest=G.endlessScore; saveProgress();
-      toast('🏆 New record: '+G.endlessBest+' days!','#FFC847');
+      toast(t('w.record',G.endlessBest),'#FFC847');
     }
   }
-  if(G.freeFuel>0){ G.freeFuel--; if(!G.freeFuel) toast('The tanker deal has run out','#E8503A'); }
+  if(G.freeFuel>0){ G.freeFuel--; if(!G.freeFuel) toast(t('w.tankerEnd'),'#E8503A'); }
   if(G.cheapCane>0) G.cheapCane--;
   if(G.debtDays>0){
     G.peso-=G.debt; G.debtDays--;
-    if(!G.debtDays){ G.debt=0; toast('Loan repaid in full','#7FD1C1'); }
+    if(!G.debtDays){ G.debt=0; toast(t('w.loanPaid'),'#7FD1C1'); }
   }
   tryEvent();
   G.dayGreen={g:0,t:0};
@@ -667,79 +898,43 @@ function endOfDay(){
 /* Every choice costs something. None of them can end a run: the tone is
    pressure, not failure. */
 const EVENTS=[
-  {id:'tanker', weight:3,
+  {id:'tanker', weight:3, k:'e.tanker',
    when:g=>g.day>=4 && (g.blackout>.10 || g.diesels.length>0),
-   title:'A tanker off Havana',
-   body:'An American energy broker has anchored a fuel tanker in the bay. Thirty days '
-       +'of diesel, he says, at a price that is barely a price at all. His people would '
-       +'like to be helpful. They would also like a say in what you build next.',
-   a:{label:'Take the fuel', apply:g=>{
-       g.peso+=650; g.freeFuel=30; g.happy=clamp(g.happy-4,0,100);
-       toast('The tanker unloads. The stacks are smoking again 🛢️','#E8503A'); }},
-   b:{label:'Send him back', apply:g=>{
-       g.happy=clamp(g.happy-7,0,100);
-       toast('The tanker leaves. The lights stay low for a while.','#9BD3E8'); }}},
+   a:{apply:g=>{ g.peso+=650; g.freeFuel=30; g.happy=clamp(g.happy-4,0,100);
+       toast(t('e.tanker.ar'),'#E8503A'); }},
+   b:{apply:g=>{ g.happy=clamp(g.happy-7,0,100);
+       toast(t('e.tanker.br'),'#9BD3E8'); }}},
 
-  {id:'harvest', weight:2,
+  {id:'harvest', weight:2, k:'e.harvest',
    when:g=>g.day>=6,
-   title:'The cane harvest is in',
-   body:'The mills are buried in bagasse. It can be trucked to the burners, or it can '
-       +'be sold to the co-operatives, who will pay cash today.',
-   a:{label:'Burn it for power', apply:g=>{
-       g.cheapCane=12;
-       toast('Cane waste heading to the burners 🌾','#A8C93F'); }},
-   b:{label:'Sell the surplus', apply:g=>{
-       g.peso+=420;
-       toast('Bagasse sold — +420 ₱','#FFC847'); }}},
+   a:{apply:g=>{ g.cheapCane=12; toast(t('e.harvest.ar'),'#A8C93F'); }},
+   b:{apply:g=>{ g.peso+=420;   toast(t('e.harvest.br'),'#FFC847'); }}},
 
-  {id:'blackout', weight:2,
+  {id:'blackout', weight:2, k:'e.blackout',
    when:g=>g.villages.length>=3 && g.blackout>.06,
-   title:'Not enough to go around',
-   body:'Tonight there is less power than there are people who want it. The capital '
-       +'has the factories and the hospitals. The small towns have everybody else.',
-   a:{label:'Feed the capital', apply:g=>{
-       g.peso+=180; g.happy=clamp(g.happy-6,0,100);
-       toast('The capital stays lit. The countryside notices.','#E8503A'); }},
-   b:{label:'Share it evenly', apply:g=>{
-       g.happy=clamp(g.happy-2,0,100); g.peso-=120;
-       toast('Everyone gets a little less, and nobody is singled out.','#7FD1C1'); }}},
+   a:{apply:g=>{ g.peso+=180; g.happy=clamp(g.happy-6,0,100);
+       toast(t('e.blackout.ar'),'#E8503A'); }},
+   b:{apply:g=>{ g.happy=clamp(g.happy-2,0,100); g.peso-=120;
+       toast(t('e.blackout.br'),'#7FD1C1'); }}},
 
-  {id:'loan', weight:2,
+  {id:'loan', weight:2, k:'e.loan',
    when:g=>g.peso<420 && g.day>=5 && !g.debt,
-   title:'A line of credit',
-   body:'A development bank will advance you 900 pesos against next season. '
-       +'Repayment starts immediately and does not care what the weather does.',
-   a:{label:'Take the loan', apply:g=>{
-       g.peso+=900; g.debt=110; g.debtDays=10;
-       toast('900 ₱ advanced — repayments begin tomorrow','#FFC847'); }},
-   b:{label:'Manage without', apply:g=>{
-       g.happy=clamp(g.happy+2,0,100);
-       toast('No debt. Tighter, but yours.','#7FD1C1'); }}},
+   a:{apply:g=>{ g.peso+=900; g.debt=110; g.debtDays=10;
+       toast(t('e.loan.ar'),'#FFC847'); }},
+   b:{apply:g=>{ g.happy=clamp(g.happy+2,0,100);
+       toast(t('e.loan.br'),'#7FD1C1'); }}},
 
-  {id:'engineer', weight:2,
+  {id:'engineer', weight:2, k:'e.eng',
    when:g=>g.builds.some(b=>(b.lvl||1)>1),
-   title:'Your best engineer is leaving',
-   body:'She has an offer from a firm in Mexico, and she has trained half your crew. '
-       +'You can match the money, or you can watch a station lose its tuning.',
-   a:{label:'Match the offer', apply:g=>{
-       g.peso-=380;
-       toast('She stays. The crew stays with her.','#7FD1C1'); }},
-   b:{label:'Let her go', apply:g=>{
-       const up=g.builds.filter(b=>(b.lvl||1)>1);
-       if(up.length){ const b=pick(up); b.lvl--; toast('Without her, a station drops to Lv '+b.lvl,'#E8503A'); }
-       }}},
+   a:{apply:g=>{ g.peso-=380; toast(t('e.eng.ar'),'#7FD1C1'); }},
+   b:{apply:g=>{ const up=g.builds.filter(b=>(b.lvl||1)>1);
+       if(up.length){ const b=pick(up); b.lvl--; toast(t('e.eng.br',b.lvl),'#E8503A'); } }}},
 
-  {id:'forecast', weight:2,
+  {id:'forecast', weight:2, k:'e.fore',
    when:g=>g.day>=7,
-   title:'The season turns',
-   body:'The forecasters are watching a system forming to the east. Bracing the '
-       +'turbines is not cheap, and the storm may yet go somewhere else.',
-   a:{label:'Brace them now', apply:g=>{
-       g.peso-=300; g.braced=6;
-       toast('Turbines braced. Let it come.','#7FD1C1'); }},
-   b:{label:'Take the chance', apply:g=>{
-       g.stormNext=Math.min(g.stormNext,rnd(10,26));
-       toast('Nothing spent. Nothing secured.','#FFC847'); }}},
+   a:{apply:g=>{ g.peso-=300; g.braced=6; toast(t('e.fore.ar'),'#7FD1C1'); }},
+   b:{apply:g=>{ g.stormNext=Math.min(g.stormNext,rnd(10,26));
+       toast(t('e.fore.br'),'#FFC847'); }}},
 ];
 function tryEvent(){
   if(G.paused||G.mode!=='campaign'&&G.mode!=='endless') return;
@@ -758,10 +953,10 @@ function showEvent(ev){
   G.paused=true;
   $('sheet').innerHTML=\`
     <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
-    <h1 style="font-size:22px">\${ev.title}</h1>
-    <p>\${ev.body}</p>
-    <button class="go" id="evA">\${ev.a.label}</button>
-    <button class="go" id="evB" style="background:#2b4457;margin-top:8px">\${ev.b.label}</button>\`;
+    <h1 style="font-size:22px">\${t(ev.k+'.t')}</h1>
+    <p>\${t(ev.k+'.b')}</p>
+    <button class="go" id="evA">\${t(ev.k+'.a')}</button>
+    <button class="go" id="evB" style="background:#2b4457;margin-top:8px">\${t(ev.k+'.bb')}</button>\`;
   $('modal').classList.remove('hide');
   const pickOne=side=>{
     $('modal').classList.add('hide'); G.paused=false;
@@ -820,7 +1015,7 @@ function drawFx(dt){
 /* Everything is synthesised at runtime: no audio files, so the app stays
    offline and small. The graph is only built on the first user gesture,
    which is what iOS requires. */
-const SND={on:true,ready:false,step:0,next:0};
+const SND={on:true,ready:false};
 function mkNoise(type,freq,q,gain){
   const A=SND.ac, src=A.createBufferSource();
   src.buffer=SND.noise; src.loop=true;
@@ -838,7 +1033,6 @@ function audioInit(){
     SND.master=A.createGain(); SND.master.gain.value=SND.on?.9:0; SND.master.connect(A.destination);
     SND.sfx=A.createGain(); SND.sfx.gain.value=.55; SND.sfx.connect(SND.master);
     SND.amb=A.createGain(); SND.amb.gain.value=.9;  SND.amb.connect(SND.master);
-    SND.mus=A.createGain(); SND.mus.gain.value=.16; SND.mus.connect(SND.master);
     // one brown-noise buffer, reused for sea, wind and rain
     const len=A.sampleRate*3, buf=A.createBuffer(1,len,A.sampleRate), d=buf.getChannelData(0);
     let v=0;
@@ -847,8 +1041,9 @@ function audioInit(){
     SND.sea =mkNoise('lowpass',430,.7,.13);
     SND.wind=mkNoise('bandpass',620,1.9,0);
     SND.rain=mkNoise('highpass',1500,.7,0);
+    musBus(A);
     SND.ready=true;
-    SND.next=A.currentTime+.2;
+    musStart();
   }catch(e){}
 }
 function audioTick(){
@@ -858,54 +1053,301 @@ function audioTick(){
   SND.wind.f.frequency.setTargetAtTime(420+clamp(G.wind,0,1.5)*820, t, .9);
   SND.rain.g.gain.setTargetAtTime(G.storm>0?.17:0, t, 1.1);
   SND.sea.g.gain.setTargetAtTime(.11+(G.storm>0?.09:0), t, 1.4);
-  music();
 }
-/* a plucked voice */
-function pluck(when,freq,dur,gain,type){
-  const A=SND.ac, o=A.createOscillator(), g=A.createGain(), f=A.createBiquadFilter();
-  o.type=type||'triangle'; o.frequency.value=freq;
-  f.type='lowpass'; f.frequency.setValueAtTime(freq*7,when);
-  f.frequency.exponentialRampToValueAtTime(Math.max(220,freq*1.6),when+dur);
-  g.gain.setValueAtTime(.0001,when);
-  g.gain.exponentialRampToValueAtTime(gain,when+.008);
-  g.gain.exponentialRampToValueAtTime(.0001,when+dur);
-  o.connect(f);f.connect(g);g.connect(SND.mus);
-  o.start(when);o.stop(when+dur+.02);
+
+/* ============================================================
+   MUSIC — Cuban lo-fi. Nothing is sampled; every voice is built
+   from oscillators and noise at runtime.
+
+   Why lo-fi and not a clean acoustic trio: synthesising a
+   convincing guitar or tres is genuinely hard, and a nearly-good
+   one sounds worse than no attempt at all. Lo-fi production —
+   vinyl crackle, soft attacks, everything under a low-pass, a
+   generous room — is *built* around imperfect sources, so it
+   flatters synthesis instead of exposing it. The Cuban part is
+   the rhythm section and the harmony, not fake instruments.
+
+   Harmony is major throughout (F major, ii-V-I family with 9ths
+   and 13ths). Minor-rooted vamps are what made earlier attempts
+   read as mournful; here the tonic is always Fmaj9, so even the
+   storm loop resolves bright.
+   ============================================================ */
+const MKOK=174.61;                       // F3 — everything is relative to this
+const mhz=s=>MKOK*Math.pow(2,s/12);
+/* semitones from F: bass note + a four-note rootless voicing sitting
+   around F4-G5, where a Rhodes reads warm rather than muddy */
+const MCHORD={
+  Fmaj9 :{bas:-12, ses:[16,19,23,26]},   // A  C  E  G   over F
+  Dm9   :{bas:-3,  ses:[12,16,19,23]},   // F  A  C  E   over D
+  Gm7   :{bas:-10, ses:[17,21,24,26]},   // Bb D  F  G   over G
+  C13   :{bas:-5,  ses:[17,21,23,26]},   // Bb D  E  G   over C
+  Bbmaj9:{bas:-7,  ses:[16,19,21,24]},   // A  C  D  F   over Bb
+  Am7   :{bas:-8,  ses:[16,19,23,26]},   // A  C  E  G   over A
+};
+/* F major pentatonic — no semitone and no tritone, so no combination of
+   these can come out dissonant or sad. The melody walks this and nothing else. */
+const MPENT=[0,2,4,7,9,12,14,16,19,21];
+/* Each mood is a 16th-note grid. clave/conga/shaker are the Cuban half;
+   the soft kick underneath is the lo-fi half. */
+/* Tempo and swing are deliberately GLOBAL, not per-mood. A game day lasts
+   about twenty real seconds, so the day/night mood flips roughly every ten —
+   if tempo lived in the mood the track would lurch between two speeds every
+   few bars. Moods change the arrangement instead: which drums play, how busy
+   the melody is, how far the filter opens. That is how a real track shifts
+   mood anyway. */
+const MBPM=80, MSWING=.58;
+const MMOOD={
+  menu :{loop:['Fmaj9','Am7','Bbmaj9','C13'], lp:1900,
+    kick:[1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+    clave:[[0,6,12],[4,8]], heel:[0,8], tip:[6], slap:[], open:[14],
+    shaker:[0,4,8,12], melOdds:.38, rho:.055, bas:.085},
+  day  :{loop:['Fmaj9','Dm9','Gm7','C13'], lp:2600,
+    kick:[1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0],
+    clave:[[0,6,12],[4,8]], heel:[0,8], tip:[2,6,10], slap:[4], open:[12,14],
+    shaker:[0,2,4,6,8,10,12,14], melOdds:.45, rho:.055, bas:.10},
+  night:{loop:['Fmaj9','Bbmaj9','Gm7','C13'], lp:1450,
+    kick:[1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+    clave:[[0,6,12],[4,8]], heel:[0], tip:[6,10], slap:[], open:[14],
+    shaker:[0,4,8,12], melOdds:.30, rho:.05, bas:.09},
+  storm:{loop:['Dm9','Gm7','C13','Fmaj9'], lp:1050,
+    kick:[1,0,0,1, 0,0,1,0, 1,0,0,0, 0,0,1,0],
+    clave:null, heel:[0,8], tip:[], slap:[4,10], open:[12,14],
+    shaker:[], melOdds:.15, rho:.045, bas:.11},
+};
+let musTimer=null, musBar=0, musMel=4, musNext=0, musVinyl=null, musLp=null, musDry=null, musWet=null;
+
+/* Music gets its own room and its own low-pass, so the mood can open and
+   close the filter without touching the sea/wind ambience. */
+function musBus(A){
+  SND.mus=A.createGain(); SND.mus.gain.value=.5; SND.mus.connect(SND.master);
+  musDry=A.createGain(); musDry.connect(SND.mus);
+  musLp=A.createBiquadFilter(); musLp.type='lowpass'; musLp.frequency.value=1900; musLp.Q.value=.3;
+  musLp.connect(musDry);
+  const n=Math.floor(A.sampleRate*2.2), ir=A.createBuffer(2,n,A.sampleRate);
+  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); let lp=0;
+    for(let i=0;i<n;i++){ lp=lp*.72+(Math.random()*2-1)*.28; d[i]=lp*Math.pow(1-i/n,2.7)*(c?.94:1); } }
+  const cv=A.createConvolver(); cv.buffer=ir;
+  const wlp=A.createBiquadFilter(); wlp.type='lowpass'; wlp.frequency.value=3200;
+  const wg=A.createGain(); wg.gain.value=.8;
+  musWet=A.createGain(); musWet.connect(wlp); wlp.connect(cv); cv.connect(wg); wg.connect(SND.mus);
 }
-function clave(when){
-  // A woodblock rather than a beep: low body, quick decay, well down in the mix.
-  const A=SND.ac, o=A.createOscillator(), g=A.createGain(), f=A.createBiquadFilter();
-  o.type='triangle';
-  o.frequency.setValueAtTime(940,when);
-  o.frequency.exponentialRampToValueAtTime(660,when+.035);
-  f.type='lowpass'; f.frequency.value=1900;
-  g.gain.setValueAtTime(.0001,when);
-  g.gain.exponentialRampToValueAtTime(.055,when+.004);
-  g.gain.exponentialRampToValueAtTime(.0001,when+.055);
-  o.connect(f);f.connect(g);g.connect(SND.mus);
-  o.start(when);o.stop(when+.07);
+// pan + per-voice reverb send, the way every instrument below reaches the bus
+function musPath(node,pan,wet){
+  const A=SND.ac;
+  let out=node;
+  if(A.createStereoPanner){ const p=A.createStereoPanner(); p.pan.value=pan; node.connect(p); out=p; }
+  out.connect(musLp);
+  const w=A.createGain(); w.gain.value=wet; out.connect(w); w.connect(musWet);
 }
-// 3-2 son clave under a sparse pentatonic montuno
-const CLAVE=[1,0,0,1,0,0,1,0,0,0,1,0,1,0,0,0];
-const PENT=[0,2,4,7,9,12,14,16];
-const HZ=n=>261.63*Math.pow(2,n/12);
-function music(){
-  const A=SND.ac, spb=60/96/2;                    // 96 BPM, eighth notes
-  while(SND.next < A.currentTime+.25){
-    const st=SND.step%16, bar=Math.floor(SND.step/16);
-    // Two bars of pattern, then two bars of rest, so it breathes instead of
-    // hammering the same figure for the whole session.
-    const playing=(bar%4)<2;
-    if(playing){
-      if(CLAVE[st]) clave(SND.next);
-      if(st%2===0 && Math.random()<.38){
-        const deg=PENT[(Math.floor(bar*1.7)+st/2)%PENT.length];
-        pluck(SND.next,HZ(deg-12),.42,.075,'triangle');
-      }
-      if(st===0) pluck(SND.next,HZ(PENT[bar%4]-24),.55,.10,'sine');
-    }
-    SND.next+=spb; SND.step++;
+/* Kick: long and soft, run through tanh saturation, with a separate click
+   layer on top — a phone speaker reproduces nothing at 45 Hz, so the click
+   is what actually makes the beat audible there. */
+function mKick(t,vel){
+  const A=SND.ac, o=A.createOscillator(), g=A.createGain(), sh=A.createWaveShaper();
+  const cur=new Float32Array(257);
+  for(let i=0;i<257;i++){ const x=i/128-1; cur[i]=Math.tanh(x*1.6)/1.3; }
+  sh.curve=cur;
+  o.type='sine';
+  o.frequency.setValueAtTime(120,t);
+  o.frequency.exponentialRampToValueAtTime(45,t+.08);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vel,t+.005);
+  g.gain.exponentialRampToValueAtTime(.0001,t+.40);
+  o.connect(sh); sh.connect(g); musPath(g,0,.08);
+  o.start(t); o.stop(t+.5);
+  const c=A.createOscillator(), cg=A.createGain();
+  c.type='triangle'; c.frequency.setValueAtTime(720,t);
+  c.frequency.exponentialRampToValueAtTime(180,t+.02);
+  cg.gain.setValueAtTime(vel*.25,t); cg.gain.exponentialRampToValueAtTime(.0001,t+.03);
+  c.connect(cg); musPath(cg,0,.04); c.start(t); c.stop(t+.05);
+}
+/* Conga: pitched body that drops a little, plus the skin transient.
+   The drop is kept small — a long pitch sweep smears the whole 120-300 Hz
+   band the bass lives in and turns the mix to mud. */
+function mConga(t,vel,kind){
+  const A=SND.ac;
+  const hz=kind==='open'?250:kind==='slap'?390:kind==='tip'?300:180;
+  const dec=kind==='open'?.28:kind==='slap'?.06:kind==='tip'?.05:.10;
+  const o=A.createOscillator(), g=A.createGain();
+  o.type='sine';
+  o.frequency.setValueAtTime(hz,t); o.frequency.setTargetAtTime(hz*.84,t,.04);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vel,t+.003);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dec);
+  o.connect(g); musPath(g,kind==='open'?.14:-.08,.24);
+  o.start(t); o.stop(t+dec+.2);
+  mNoise(t,kind==='slap'?.04:.028,vel*(kind==='slap'?.85:.38),kind==='slap'?2300:880,1.5,'bandpass',.1,.22);
+}
+function mNoise(t,dur,vel,freq,q,type,pan,wet){
+  const A=SND.ac, s=A.createBufferSource();
+  s.buffer=SND.noise; s.loop=true;
+  s.playbackRate.value=.8+Math.random()*.5;
+  const f=A.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q;
+  const g=A.createGain();
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vel,t+.002);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  s.connect(f); f.connect(g); musPath(g,pan||0,wet===undefined?.2:wet);
+  s.start(t,Math.random()*2); s.stop(t+dur+.15);
+}
+// claves: two hardwood sticks — a transient plus two resonances, gone in ~50ms
+function mClave(t,vel){
+  const A=SND.ac;
+  mNoise(t,.012,vel*.4,2300,3.2,'bandpass',.2,.3);
+  [[1280,1],[2080,.4]].forEach(([fr,a])=>{
+    const o=A.createOscillator(), g=A.createGain();
+    o.type='sine'; o.frequency.value=fr;
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vel*a,t+.001);
+    g.gain.exponentialRampToValueAtTime(.0001,t+.05);
+    o.connect(g); musPath(g,.2,.34); o.start(t); o.stop(t+.25);
+  });
+}
+const mShaker=(t,vel)=>mNoise(t,.03,vel,5600,1.0,'highpass',-.18,.16);
+/* Bass: soft attack, filtered, sitting on the chord root. In this style the
+   bass is almost always the root — the craft is in how it sits, not the notes. */
+function mBass(t,freq,dur,g){
+  const A=SND.ac, o=A.createOscillator(), o2=A.createOscillator(), ga=A.createGain();
+  const lp=A.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=420; lp.Q.value=1.3;
+  o.type='triangle'; o.frequency.value=freq;
+  o2.type='sine'; o2.frequency.value=freq/2;          // sub octave
+  ga.gain.setValueAtTime(0,t); ga.gain.linearRampToValueAtTime(g,t+.03);
+  ga.gain.setValueAtTime(g,t+dur*.55); ga.gain.exponentialRampToValueAtTime(.0005,t+dur);
+  o.connect(lp); lp.connect(ga); o2.connect(ga); musPath(ga,0,.05);
+  o.start(t); o2.start(t); o.stop(t+dur+.05); o2.stop(t+dur+.05);
+}
+/* Rhodes: FM electric piano. A sine modulating the carrier at 1:2 with a
+   fast-collapsing modulation index — that decaying index is the "tine" bark,
+   and it is why this reads as an instrument rather than an oscillator. */
+function mRhodes(freq,t,dur,g,pan){
+  const A=SND.ac;
+  const car=A.createOscillator(), mod=A.createOscillator();
+  const mg=A.createGain(), ga=A.createGain(), lp=A.createBiquadFilter();
+  car.type='sine'; car.frequency.value=freq; car.detune.value=rnd(-6,6);
+  mod.type='sine'; mod.frequency.value=freq*2;
+  mg.gain.setValueAtTime(freq*2.3,t);
+  mg.gain.exponentialRampToValueAtTime(freq*.06,t+.4);
+  mod.connect(mg); mg.connect(car.frequency);
+  lp.type='lowpass'; lp.frequency.value=2500; lp.Q.value=.5;
+  ga.gain.setValueAtTime(0,t); ga.gain.linearRampToValueAtTime(g,t+.014);
+  ga.gain.exponentialRampToValueAtTime(.0004,t+dur);
+  car.connect(lp); lp.connect(ga); musPath(ga,pan||0,.38);
+  car.start(t); mod.start(t); car.stop(t+dur+.1); mod.stop(t+dur+.1);
+}
+/* Melody: a plucked string by physical model (Karplus-Strong) rather than
+   stacked sines — a real string's harmonics each decay at their own rate,
+   which summing sines cannot reproduce. Buffers are cached per pitch. */
+const mKs={};
+function mKsBuf(freq){
+  const key=Math.round(freq*4);
+  if(mKs[key]) return mKs[key];
+  const A=SND.ac, SR=A.sampleRate, N=Math.max(8,Math.round(SR/freq)), L=Math.floor(SR*2.0);
+  const b=A.createBuffer(1,L,SR), d=b.getChannelData(0);
+  const line=new Float32Array(N);
+  let lp=0;
+  for(let i=0;i<N;i++){ lp=lp*.6+(Math.random()*2-1)*.4; line[i]=lp; }   // softened pick
+  let p=0, prev=0;
+  for(let i=0;i<L;i++){
+    const v=line[p], y=(v+prev)*.5*.996;
+    prev=v; line[p]=y; p=(p+1)%N; d[i]=y;
   }
+  let peak=0;
+  for(let i=0;i<L;i++){ d[i]*=Math.pow(1-i/L,1.4); const a=Math.abs(d[i]); if(a>peak)peak=a; }
+  if(peak>0) for(let i=0;i<L;i++) d[i]/=peak;
+  mKs[key]=b; return b;
+}
+function mMel(freq,t,dur,g,bright){
+  const A=SND.ac, s=A.createBufferSource(); s.buffer=mKsBuf(freq);
+  const lp=A.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=bright; lp.Q.value=.6;
+  const ga=A.createGain();
+  ga.gain.setValueAtTime(0,t); ga.gain.linearRampToValueAtTime(g,t+.01);
+  ga.gain.setValueAtTime(g,t+dur*.5); ga.gain.exponentialRampToValueAtTime(.0004,t+dur);
+  s.connect(lp); lp.connect(ga); musPath(ga,rnd(-.25,.25),.5);
+  s.start(t); s.stop(t+dur+.1);
+}
+/* Vinyl crackle and hum. The single cheapest thing that makes synthesis
+   read as a recording instead of a synthesiser. */
+function musVinylOn(){
+  if(!SND.ac||musVinyl) return;
+  const A=SND.ac, SR=A.sampleRate, L=Math.floor(SR*6), b=A.createBuffer(2,L,SR);
+  for(let c=0;c<2;c++){
+    const d=b.getChannelData(c); let lp=0;
+    for(let i=0;i<L;i++){
+      lp=lp*.86+(Math.random()*2-1)*.14;                       // hum
+      let v=lp*.25;
+      if(Math.random()<.00050) v+=(Math.random()*2-1)*.85;     // crackle
+      d[i]=v;
+    }
+  }
+  musVinyl=A.createBufferSource(); musVinyl.buffer=b; musVinyl.loop=true;
+  const hp=A.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=1400;
+  const g=A.createGain(); g.gain.value=.05;
+  musVinyl.connect(hp); hp.connect(g); g.connect(musDry);
+  musVinyl.start();
+}
+function musVinylOff(){ if(musVinyl){ try{musVinyl.stop();}catch(e){} musVinyl=null; } }
+
+function musMood(){
+  if(!G.started) return 'menu';
+  if(G.storm>0) return 'storm';
+  if(G.hour<6.5||G.hour>18.5) return 'night';
+  return 'day';
+}
+function musStart(){
+  if(!SND.ready||!SND.on||musTimer) return;
+  musBar=0; musMel=4; musVinylOn();
+  musNext=SND.ac.currentTime+.12;
+  musPump();
+}
+function musStop(){
+  if(musTimer){ clearTimeout(musTimer); musTimer=null; }
+  musVinylOff();
+}
+/* Lookahead scheduler. The bar start time is ACCUMULATED in AudioContext
+   time rather than re-derived from currentTime on each callback: setTimeout
+   is only accurate to a few tens of milliseconds and browsers throttle it,
+   and re-anchoring every bar turned that jitter straight into audible tempo
+   wobble. Queueing 1.5s ahead also rides through a throttled tab. */
+function musPump(){
+  if(!SND.ready||!SND.on){ musTimer=null; return; }
+  const now=SND.ac.currentTime;
+  if(musNext<now-.4) musNext=now+.05;            // far behind: resync, don't spam
+  let guard=0;
+  while(musNext<now+1.5&&guard++<8) musNext+=musScheduleBar(musNext);
+  musTimer=setTimeout(musPump,120);
+}
+/* Lay out one bar starting exactly at t; returns the bar length so the caller
+   can advance without drift. SWING: even 16ths sit on the grid, odd ones land
+   late by the swing amount. Velocity moves on every hit and timing drifts a
+   few milliseconds — a fixed grid at a fixed level is the definition of a machine. */
+function musScheduleBar(t){
+  const M=MMOOD[musMood()]||MMOOD.day;
+  const beat=60/MBPM, six=beat/4, bar=beat*4;
+  if(musLp) musLp.frequency.setTargetAtTime(M.lp,t,1.6);
+  const A=MCHORD[M.loop[musBar%M.loop.length]];
+  // the chord is not struck all at once — a slight roll, like hands
+  A.ses.forEach((s,k)=>mRhodes(mhz(s),t+k*rnd(.012,.03),bar*rnd(.85,1.05),
+    M.rho*rnd(.8,1.15),(k-1.5)*.16));
+  mBass(t,mhz(A.bas),beat*1.7,M.bas);
+  if(Math.random()<.6) mBass(t+beat*2.5,mhz(A.bas),beat*.9,M.bas*.75);
+  const cyc=musBar%2;
+  for(let i=0;i<16;i++){
+    const sw=(i%2===1)?(MSWING-.5)*2*six:0;
+    const tt=t+i*six+sw+rnd(-.006,.006);
+    if(M.kick[i]) mKick(tt,rnd(.48,.60));
+    if(M.clave&&M.clave[cyc].includes(i)) mClave(tt,rnd(.075,.10));
+    if(M.open.includes(i))  mConga(tt,rnd(.11,.15),'open');
+    if(M.slap.includes(i))  mConga(tt,rnd(.07,.10),'slap');
+    if(M.tip.includes(i))   mConga(tt,rnd(.03,.05),'tip');
+    if(M.heel.includes(i))  mConga(tt,rnd(.04,.06),'heel');
+    if(M.shaker.includes(i))mShaker(tt,rnd(.016,.030));
+  }
+  // melody is sparse on purpose: a couple of notes fall in the bar, then rest
+  if(Math.random()<M.melOdds){
+    [0,3,6,8,11,14].filter(()=>Math.random()<.42).slice(0,3).forEach(i=>{
+      musMel=clamp(musMel+(Math.random()<.7?(Math.random()<.5?1:-1):(Math.random()<.5?2:-2)),0,MPENT.length-1);
+      const tt=t+i*six+((i%2===1)?(MSWING-.5)*2*six:0);
+      mMel(mhz(MPENT[musMel]+12),tt,six*rnd(3,6),.038,rnd(1500,2300));
+    });
+  }
+  musBar++;
+  return bar;
 }
 /* one-shot effects */
 function beep(f,d,type='square'){
@@ -944,6 +1386,9 @@ function pluckSfx(when,freq,dur){
 function setMuted(m){
   SND.on=!m;
   if(SND.ready) SND.master.gain.setTargetAtTime(SND.on?.9:0, SND.ac.currentTime, .05);
+  // tear the sequencer down rather than just muting it — no point scheduling
+  // hundreds of nodes a minute that nobody can hear
+  if(SND.ready){ if(SND.on) musStart(); else musStop(); }
   const el=$('mute'); if(el) el.textContent=SND.on?'🔊':'🔇';
   try{ localStorage.setItem('soldecuba.muted', m?'1':'0'); }catch(e){}
 }
@@ -1304,10 +1749,10 @@ function hud(){
   $('sPop').textContent=fmtShort(pop);
   const hh=Math.floor(G.hour), mm=Math.floor((G.hour%1)*60);
   $('sDay').innerHTML=G.day+'<small> '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+'</small>';
-  setBar('bHap','tHap',G.happy,'HAPPINESS '+Math.round(G.happy)+'%');
-  setBar('bRen','tRen',G.ren*100,'GREEN '+Math.round(G.ren*100)+'%');
+  setBar('bHap','tHap',G.happy,t('hud.happy')+' '+Math.round(G.happy)+'%');
+  setBar('bRen','tRen',G.ren*100,t('hud.green')+' '+Math.round(G.ren*100)+'%');
   const cap=G.capNow||0;
-  setBar('bBat','tBat',cap?G.battery/cap*100:0,'BATTERY '+(cap?Math.round(G.battery/cap*100):0)+'%');
+  setBar('bBat','tBat',cap?G.battery/cap*100:0,t('hud.batt')+' '+(cap?Math.round(G.battery/cap*100):0)+'%');
   $('sDem').parentElement.style.setProperty('--v', G.dem>G.prod?'var(--coral)':'var(--mint)');
   // card locks
   for(const k in DEFS){
@@ -1334,12 +1779,12 @@ function buildDock(){
     const el=document.createElement('div');
     el.className='card'+(G.tool===k?' on':'');
     el.dataset.k=k; el.style.setProperty('--c',D.c);
-    el.innerHTML=\`<div class="ic">\${icons[k]}</div><div class="nm">\${D.nm}</div>
-      <div class="ct">\${D.cost?fmt(D.cost)+' ₱':'—'}</div><div class="sub">\${D.sub}</div>\`;
-    el.onclick=()=>{ G.tool=k; buildDock(); $('tip').textContent=D.info; beep(420,.04,'sine'); };
+    el.innerHTML=\`<div class="ic">\${icons[k]}</div><div class="nm">\${dNm(k)}</div>
+      <div class="ct">\${D.cost?fmt(D.cost)+' ₱':'—'}</div><div class="sub">\${dSub(k)}</div>\`;
+    el.onclick=()=>{ G.tool=k; buildDock(); $('tip').textContent=dInfo(k); beep(420,.04,'sine'); };
     d.appendChild(el);
   }
-  $('tip').textContent=DEFS[G.tool].info;
+  $('tip').textContent=dInfo(G.tool);
 }
 let toastT=[];
 function toast(text,c='#FFC847',bg='#101E27ee'){
@@ -1360,23 +1805,24 @@ function openInfo(c){
   let title='', body='', acts='';
   if(b.k==='village'){
     title=b.name;
-    body=row('People',fmt(b.pop))+row('Power',Math.round(b.lit*100)+'%');
-    acts='<button class="up" id="iok">Close</button>';
+    body=row(t('p.people'),fmt(b.pop))+row(t('p.power'),Math.round(b.lit*100)+'%');
+    acts='<button class="up" id="iok">'+t('p.close')+'</button>';
   }else if(b.k==='diesel'){
-    title='Diesel plant';
-    body=row('Output',b.mw.toFixed(0)+' MW')+row('Fuel','−'+(b.mw*.15).toFixed(1)+' ₱/h')+row('Smoke','High');
-    acts='<button class="kill" id="idem">Shut it down</button>';
+    title=t('p.diesel');
+    body=row(t('p.output'),b.mw.toFixed(0)+' MW')+row(t('p.fuel'),'−'+(b.mw*.15).toFixed(1)+' ₱/h')
+        +row(t('p.smoke'),t('p.high'));
+    acts='<button class="kill" id="idem">'+t('p.shut')+'</button>';
   }else{
     const D=DEFS[b.k], lv=b.lvl||1;
-    title=D.nm+'  ·  Lv '+lv;
-    body=row('Level',lv+' / '+MAXLVL);
-    if(D.peak) body+=row('Now',b.out.toFixed(1)+' MW')+row('Peak',(D.peak*lvlOf(b)).toFixed(1)+' MW');
-    if(D.cap)  body+=row('Storage',Math.round(D.cap*lvlOf(b))+' MWh');
-    if(b.eff&&b.eff!==1) body+=row('Site',(b.eff>1?'+':'')+Math.round((b.eff-1)*100)+'%');
+    title=dNm(b.k)+'  ·  '+t('up.lv')+' '+lv;
+    body=row(t('p.level'),lv+' / '+MAXLVL);
+    if(D.peak) body+=row(t('p.now'),b.out.toFixed(1)+' MW')+row(t('p.peak'),(D.peak*lvlOf(b)).toFixed(1)+' MW');
+    if(D.cap)  body+=row(t('p.storage'),Math.round(D.cap*lvlOf(b))+' MWh');
+    if(b.eff&&b.eff!==1) body+=row(t('p.site'),(b.eff>1?'+':'')+Math.round((b.eff-1)*100)+'%');
     const full=lv>=MAXLVL, cost=upCost(b);
     acts='<button class="up" id="iup"'+(full?' disabled':'')+'>'+
-         (full?'Fully upgraded':'Upgrade · '+fmt(cost)+' ₱')+'</button>'+
-         '<button class="kill" id="idem">Demolish</button>';
+         (full?t('p.full'):t('p.upgrade',fmt(cost)))+'</button>'+
+         '<button class="kill" id="idem">'+t('p.demolish')+'</button>';
   }
   $('ititle').textContent=title;
   $('ibody').innerHTML=body;
@@ -1394,7 +1840,7 @@ let drag=null, moved=0, pinch=null;
 cv.addEventListener('pointerdown',e=>{
   if(pinch) return;
   drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y}; moved=0;
-  cv.setPointerCapture(e.pointerId);
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}   // some WebViews reject capture on rapid re-taps
 });
 cv.addEventListener('pointermove',e=>{
   hover=pickTile(e.clientX,e.clientY);
@@ -1433,8 +1879,20 @@ function zoomTick(dt){
 $('zin').onclick=()=>zoom(1.2);
 $('zout').onclick=()=>zoom(1/1.2);
 $('mute').onclick=()=>setMuted(SND.on);
-$('help').onclick=()=>howTo(()=>{});
+$('help').onclick=()=>howTo(null);
+/* Manual pause, independent of the pausing events/help already do implicitly.
+   The overlay covers the canvas, so it also blocks building placement for free
+   — no need to touch build()/pickTile to freeze play. */
+function setPaused(p){
+  G.paused=p;
+  $('pauseBtn').textContent=p?'▶':'⏸';
+  $('pauseBtn').setAttribute('aria-label',p?'Resume':'Pause');
+  $('pauseScreen').classList.toggle('show',p);
+}
+$('pauseBtn').onclick=()=>{ if(!G.started) return; audioInit(); beep(420,.05,'sine'); setPaused(!G.paused); };
+$('pauseScreen').onclick=()=>setPaused(false);
 addEventListener('keydown',e=>{
+  if(e.key===' '&&G.started){ e.preventDefault(); setPaused(!G.paused); return; }
   const m={'1':'solar','2':'wind','3':'batt','4':'tree','5':'bio','6':'hydro','7':'offsh'};
   if(m[e.key]){G.tool=m[e.key];buildDock();}
   const sp=28;
@@ -1450,11 +1908,11 @@ function mainMenu(){
   const started=G.chapterUnlocked>0||G.campaignDone;
   sheetOpen(FLAG+\`
     <h1>SOL DE<br><em>CUBA</em></h1>
-    <p style="opacity:.7;margin-top:2px">Light up the island on sun and wind.</p>
+    <p style="opacity:.7;margin-top:2px">\${t('m.tagline')}</p>
     <div class="menu">
-      <button class="go" id="mPlay">\${G.campaignDone?'Endless Mode':started?'Continue':'Start the campaign'}</button>
-      <button class="go alt" id="mCh">Chapters</button>
-      <button class="go alt" id="mHow">How to play</button>
+      <button class="go" id="mPlay">\${G.campaignDone?t('m.endless'):started?t('m.continue'):t('m.start')}</button>
+      <button class="go alt" id="mCh">\${t('m.chapters')}</button>
+      <button class="go alt" id="mHow">\${t('m.how')}</button>
     </div>\`);
   $('mPlay').onclick=()=>{
     audioInit();
@@ -1472,15 +1930,15 @@ function chapterSelect(){
     const ch=CHAPTERS[i], open=i<=G.chapterUnlocked;
     rows+=\`<button \${open?'':'disabled'} data-ch="\${i}">
       <span class="no">\${open?i+1:'🔒'}</span>
-      <span class="tx"><b>\${ch.name}</b><i>Happiness \${ch.targetHappy}% · Green \${Math.round(ch.targetGreen*100)}%</i></span>
+      <span class="tx"><b>\${ch.name}</b><i>\${t('m.rowTarget',ch.targetHappy,Math.round(ch.targetGreen*100))}</i></span>
     </button>\`;
   }
   if(G.campaignDone) rows+=\`<button data-ch="endless">
       <span class="no">∞</span>
-      <span class="tx"><b>Endless Mode</b><i>Best streak: \${G.endlessBest} days</i></span></button>\`;
-  sheetOpen(FLAG+\`<h1 style="font-size:24px">CHAPTERS</h1>
+      <span class="tx"><b>\${t('m.endless')}</b><i>\${t('m.best',G.endlessBest)}</i></span></button>\`;
+  sheetOpen(FLAG+\`<h1 style="font-size:24px">\${t('m.chTitle')}</h1>
     <div class="chapters">\${rows}</div>
-    <button class="go alt" id="cBack">Back</button>\`);
+    <button class="go alt" id="cBack">\${t('m.back')}</button>\`);
   $('cBack').onclick=mainMenu;
   for(const el of $('sheet').querySelectorAll('.chapters button')){
     if(el.disabled) continue;
@@ -1498,13 +1956,13 @@ function chapterCard(){
   const endless=G.mode==='endless';
   const ch=CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1];
   sheetOpen(FLAG+\`
-    <h1 style="font-size:26px">\${endless?'ENDLESS<br><em>MODE</em>':ch.name.toUpperCase()}</h1>
-    <p style="opacity:.65;margin-top:-2px">\${endless?'No target — beat your record':'Chapter '+(G.chapter+1)+' of '+CHAPTERS.length}</p>
-    <p>\${endless?'Every chapter is lit. Keep the island shining as long as you can. Best so far: <b>'+G.endlessBest+' days</b>.':ch.flavor}</p>
-    <p style="color:var(--mint)"><b>Goal:</b> \${endless?'Survive.':'Happiness '+ch.targetHappy+'% · Green '+Math.round(ch.targetGreen*100)+'% · Diesel ≤ '+ch.maxDiesels}</p>
+    <h1 style="font-size:26px">\${endless?t('m.endlessTitle'):ch.name.toUpperCase()}</h1>
+    <p style="opacity:.65;margin-top:-2px">\${endless?t('m.noTarget'):t('m.chOf',G.chapter+1,CHAPTERS.length)}</p>
+    <p>\${endless?t('m.endlessBody',G.endlessBest):chFlavor(G.chapter)}</p>
+    <p style="color:var(--mint)"><b>\${t('m.goal')}</b> \${endless?t('m.survive'):t('m.target',ch.targetHappy,Math.round(ch.targetGreen*100),ch.maxDiesels)}</p>
     <div class="menu">
-      <button class="go" id="btnGo">\${endless?'Keep Shining':'Begin'}</button>
-      <button class="go alt" id="btnHow">How to play</button>
+      <button class="go" id="btnGo">\${endless?t('m.keep'):t('m.begin')}</button>
+      <button class="go alt" id="btnHow">\${t('m.how')}</button>
     </div>\`);
   $('btnGo').onclick=()=>{
     $('modal').classList.add('hide'); G.started=true;
@@ -1516,21 +1974,20 @@ function chapterCard(){
 
 function howTo(back){
   const wasPaused=G.paused;
+  G.paused=true;       // the in-game '?' button used to leave the sim ticking behind the sheet
   sheetOpen(FLAG+\`
-    <h1 style="font-size:24px">HOW TO<br><em>PLAY</em></h1>
-    <p>The island runs on noisy diesel. You are the new energy minister: harness
-    <b>sun and wind</b>, light up the people and make them happy.</p>
+    <h1 style="font-size:24px">\${t('h.title')}</h1>
+    <p>\${t('h.intro')}</p>
     <ul>
-      <li>Place <b>panels</b> on sand and hills — no shade, plenty of sun.</li>
-      <li>Line <b>turbines</b> along the coast and on mountains — but don't put them
-      side by side, they block the wind.</li>
-      <li><b>Storage</b> banks the surplus by day and feeds the cities at night.</li>
-      <li><b>Tap any building</b> to see how it is doing, upgrade it, or tear it down.</li>
-      <li>Fail to meet demand and the lights go out, and people get upset.</li>
-      <li>Once green energy is enough, <b>shut down the diesels</b> — that's the real fiesta.</li>
-      <li>New kinds of station unlock as you win chapters.</li>
+      <li>\${t('h.1')}</li>
+      <li>\${t('h.2')}</li>
+      <li>\${t('h.3')}</li>
+      <li>\${t('h.4')}</li>
+      <li>\${t('h.5')}</li>
+      <li>\${t('h.6')}</li>
+      <li>\${t('h.7')}</li>
     </ul>
-    <button class="go" id="hBack">Got it</button>\`);
+    <button class="go" id="hBack">\${t('h.ok')}</button>\`);
   $('hBack').onclick=()=>{ G.paused=wasPaused; if(back) back(); else $('modal').classList.add('hide'); };
 }
 
@@ -1540,16 +1997,15 @@ function chapterComplete(){
   const isLast=G.chapter>=CHAPTERS.length-1;
   $('sheet').innerHTML=\`
     <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
-    <h1>¡VIVA LA<br><em>ENERGÍA!</em></h1>
-    <p>\${ch.name} is now fully lit by renewable energy. Turbines are spinning, panels are shining,
-    and there's music in the squares. The last diesel stack has fallen silent.</p>
+    <h1>\${t('r.win')}</h1>
+    <p>\${t('r.winBody',ch.name)}</p>
     <ul>
-      <li>Day: <b>\${G.day}</b></li>
-      <li>People: <b>\${fmt(pop)}</b> · \${G.villages.length} settlements</li>
-      <li>Happiness: <b>\${Math.round(G.happy)}%</b> · Green: <b>\${Math.round(G.greenDay*100)}%</b></li>
-      <li>Treasury: <b>\${fmt(G.peso)} ₱</b></li>
+      <li>\${t('r.day')}: <b>\${G.day}</b></li>
+      <li>\${t('r.pop')}: <b>\${fmt(pop)}</b> · \${t('r.settle',G.villages.length)}</li>
+      <li>\${t('r.happy')}: <b>\${Math.round(G.happy)}%</b> · \${t('r.green')}: <b>\${Math.round(G.greenDay*100)}%</b></li>
+      <li>\${t('r.treasury')}: <b>\${fmt(G.peso)} ₱</b></li>
     </ul>
-    <button class="go" id="btnGo">\${isLast?'See Results':'Next Chapter'}</button>\`;
+    <button class="go" id="btnGo">\${isLast?t('r.results'):t('r.next')}</button>\`;
   $('modal').classList.remove('hide');
   $('btnGo').onclick=()=>{
     $('modal').classList.add('hide');
@@ -1565,10 +2021,10 @@ function chapterComplete(){
 function campaignComplete(){
   $('sheet').innerHTML=\`
     <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
-    <h1>CAMPAIGN<br><em>COMPLETE</em></h1>
-    <p>Every corner of Cuba now runs on sun and wind. Puerto Vista to Habana Libre — the whole island is shining.</p>
-    <p style="color:var(--mint)"><b>Endless Mode</b> is unlocked. Keep the lights on as long as you can and chase your best streak.</p>
-    <button class="go" id="btnGo">Enter Endless Mode</button>\`;
+    <h1>\${t('r.done')}</h1>
+    <p>\${t('r.doneBody')}</p>
+    <p style="color:var(--mint)">\${t('r.doneEndless')}</p>
+    <button class="go" id="btnGo">\${t('r.enterEndless')}</button>\`;
   $('modal').classList.remove('hide');
   $('btnGo').onclick=()=>{
     $('modal').classList.add('hide');
@@ -1603,6 +2059,8 @@ addEventListener('resize',()=>{
   resize();
   cam.x=W/2-a*cam.s; cam.y=H/2-b*cam.s;
 });
+// static markup carries English; swap it for the active language once at boot
+document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=t(el.dataset.t);});
 resize(); loadProgress(); newGame(); buildDock(); centerCam();
 try{ if(localStorage.getItem('soldecuba.muted')==='1'){ SND.on=false; $('mute').textContent='🔇'; } }catch(e){}
 mainMenu();

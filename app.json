@@ -13,7 +13,12 @@
         "ITSAppUsesNonExemptEncryption": false,
         "UISupportedInterfaceOrientations": [
           "UIInterfaceOrientationPortrait"
-        ]
+        ],
+        "CFBundleLocalizations": [
+          "en",
+          "tr"
+        ],
+        "CFBundleDevelopmentRegion": "en"
       }
     },
     "android": {

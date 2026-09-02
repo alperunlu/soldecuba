@@ -6,23 +6,22 @@
     "start": "expo start",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "build:ios": "eas build --platform ios --profile production --non-interactive",
-    "submit:ios": "eas submit --platform ios --profile production --non-interactive"
+    "build:ios": "npx eas-cli build --platform ios --profile production --non-interactive",
+    "submit:ios": "npx eas-cli submit --platform ios --profile production --non-interactive"
   },
   "dependencies": {
-    "@expo/metro-runtime": "~57.0.3",
-    "expo": "~57.0.4",
+    "@expo/metro-runtime": "^57.0.15",
+    "expo": "^57.0.19",
     "expo-splash-screen": "~57.0.2",
     "expo-status-bar": "~57.0.0",
     "react": "19.2.3",
-    "react-native": "0.86.0",
+    "react-native": "^0.86.3",
     "react-native-webview": "13.16.1"
   },
   "devDependencies": {
     "@babel/core": "^7.24.0",
     "@types/react": "~19.2.2",
     "babel-preset-expo": "~57.0.0",
-    "eas-cli": "^10.0.0",
     "typescript": "~6.0.3"
   },
   "private": true

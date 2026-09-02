@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import React, { useCallback, useState } from 'react';
-import { SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { NativeModules, Platform, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import gameHtml from './assets/gameHtml';
@@ -13,6 +13,29 @@ const SAND = '#F2E3C2';
 // hides as soon as the view mounts and the player sees a dark flash while the
 // WebView is still coming up.
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// The game reads window.__LANG__. It cannot work this out for itself: inside a
+// WKWebView navigator.language reports the APP's resolved localisation, not the
+// device language, so a Turkish phone would read as "en". Ask the OS instead.
+function deviceLanguage(): string {
+  try {
+    if (Platform.OS === 'ios') {
+      const s = NativeModules.SettingsManager?.settings;
+      const raw = s?.AppleLocale || s?.AppleLanguages?.[0];
+      if (raw) return String(raw).slice(0, 2).toLowerCase();
+    } else {
+      const raw = NativeModules.I18nManager?.localeIdentifier;
+      if (raw) return String(raw).slice(0, 2).toLowerCase();
+    }
+  } catch {
+    // fall through to the default
+  }
+  return 'en';
+}
+
+const LANG = deviceLanguage();
+// Runs before the page's own script, which is when the game reads it.
+const INJECT_LANG = `window.__LANG__=${JSON.stringify(LANG)};true;`;
 
 export default function App() {
   const [failed, setFailed] = useState(false);
@@ -39,6 +62,7 @@ export default function App() {
       ) : (
         <WebView
           source={{ html: gameHtml, baseUrl: 'https://soldecuba.app/' }}
+          injectedJavaScriptBeforeContentLoaded={INJECT_LANG}
           style={styles.webview}
           originWhitelist={['*']}
           javaScriptEnabled
