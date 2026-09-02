@@ -48,7 +48,7 @@ canvas{display:block;position:fixed;inset:0;}
 
 #bars{display:flex;gap:6px;margin-top:6px;align-items:flex-end;}
 .gauge{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0;}
-.gauge b{font-size:7.5px;letter-spacing:.08em;font-weight:700;text-transform:uppercase;
+.gauge b{font-size:7.5px;line-height:1.6;letter-spacing:.08em;font-weight:700;text-transform:uppercase;
   color:#fff;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .bar{height:7px;background:#0b161e;border-radius:99px;overflow:hidden;position:relative;}
 .bar i{position:absolute;inset:0 100% 0 0;border-radius:99px;transition:right .3s;}
@@ -76,7 +76,7 @@ canvas{display:block;position:fixed;inset:0;}
 .card.no{opacity:.4}
 .card .ic{height:26px;display:flex;align-items:center;justify-content:center;}
 .card .ic svg{width:26px;height:26px}
-.card .nm{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.02em;margin-top:2px;
+.card .nm{font-size:9px;line-height:1.6;font-weight:800;text-transform:uppercase;letter-spacing:.02em;margin-top:2px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .ct{font-size:9.5px;font-weight:700;color:var(--sun);margin-top:1px}
 .card.on .ct{color:#fff}
