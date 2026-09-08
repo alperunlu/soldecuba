@@ -59,4 +59,4 @@ tamamını temiz enerjiyle kaç gün ayakta tutabilirsin?
 ## Adresler
 Destek        : https://github.com/alperunlu/soldecuba/issues
 Pazarlama     : https://github.com/alperunlu/soldecuba
-Gizlilik      : https://alperunlu.github.io/soldecuba/gizlilik.html
+Gizlilik      : https://alperunlu.github.io/soldecuba_tr.html

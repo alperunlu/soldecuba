@@ -62,7 +62,7 @@ First release.
 ## URLs
 Support URL   : https://github.com/alperunlu/soldecuba/issues
 Marketing URL : https://github.com/alperunlu/soldecuba
-Privacy Policy: https://alperunlu.github.io/soldecuba/privacy.html
+Privacy Policy: https://alperunlu.github.io/soldecuba_en.html
 
 ## App Store Connect settings
 Primary category   : Games  >  Simulation

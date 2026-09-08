@@ -1,19 +1,19 @@
 # Submission checklist — Sol de Cuba 1.0.0
 
-## 1. Host the privacy policy first
-App Store Connect will not accept the listing without a reachable Privacy
-Policy URL, so do this before anything else.
+## 1. Privacy policy URLs
+Already hosted by you, outside this repo:
 
-    Settings → Pages → Source: "Deploy from a branch"
-                       Branch: main   Folder: /docs
+    English : https://alperunlu.github.io/soldecuba_en.html
+    Turkish : https://alperunlu.github.io/soldecuba_tr.html
 
-Merge this branch into `main` first, since Pages serves from `main`. The URLs
-in the listing files then resolve to:
+Open both in a browser before each submission. A privacy URL that 404s during
+review is a real rejection cause, and it is the one thing here that can break
+without anyone touching the app.
 
-    https://alperunlu.github.io/soldecuba/privacy.html    (English)
-    https://alperunlu.github.io/soldecuba/gizlilik.html   (Turkish)
-
-Open both in a browser before pasting them in — a 404 here fails review.
+Check that the wording still matches what the app actually does, because that
+is verifiable from the binary: no data collected, no analytics, no ads, no
+third-party SDKs, no network requests at all, and progress kept only in local
+storage on the device.
 
 ## 2. Build and ship
     npx eas-cli build   --platform ios --profile production
