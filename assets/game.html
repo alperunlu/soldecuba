@@ -29,7 +29,7 @@ canvas{display:block;position:fixed;inset:0;}
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+  padding:max(env(safe-area-inset-top),var(--safe-top,0px)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
 
 #top{margin:8px 8px 0;background:linear-gradient(180deg,#16293580,#162935e0);
   border:2px solid var(--line);border-radius:10px;backdrop-filter:blur(6px);
@@ -49,7 +49,8 @@ canvas{display:block;position:fixed;inset:0;}
 #bars{display:flex;gap:6px;margin-top:6px;align-items:flex-end;}
 .gauge{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0;}
 .gauge b{font-size:7.5px;line-height:1.6;letter-spacing:.08em;font-weight:700;text-transform:uppercase;
-  color:#fff;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  color:#fff;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s,opacity .2s;}
+.gauge b.ok{color:#5EE89A;opacity:1;}
 .bar{height:7px;background:#0b161e;border-radius:99px;overflow:hidden;position:relative;}
 .bar i{position:absolute;inset:0 100% 0 0;border-radius:99px;transition:right .3s;}
 
@@ -83,17 +84,19 @@ canvas{display:block;position:fixed;inset:0;}
 .card .sub{font-size:7.5px;opacity:.6;font-weight:600}
 
 #zoom{position:fixed;right:8px;bottom:calc(112px + env(safe-area-inset-bottom));display:flex;
-  flex-direction:column;gap:5px;pointer-events:auto;}
+  flex-direction:column;gap:4px;pointer-events:auto;}
 /* Flex-centre rather than relying on text centring: an emoji glyph carries its
    own side bearing and sat visibly right of centre in these small square
    buttons. padding:0 matters too — the UA default is not symmetric. */
-#zoom button{width:34px;height:34px;border-radius:9px;border:2px solid var(--line);
-  background:#101E27cc;color:var(--sand);font-size:16px;font-family:var(--font);font-weight:900;
+#zoom button{width:32px;height:32px;border-radius:9px;border:2px solid var(--line);
+  background:#101E27cc;color:var(--sand);font-size:15px;font-family:var(--font);font-weight:900;
   display:flex;align-items:center;justify-content:center;padding:0;line-height:1;
-  backdrop-filter:blur(4px);}
+  backdrop-filter:blur(4px);cursor:pointer;}
+#zoom #spdBtn{font-size:10.5px;letter-spacing:-.02em;}
+#zoom #spdBtn.fast{border-color:var(--sun);color:var(--sun);background:#26352acc;}
 /* heavy bars / solid triangle are text glyphs, so they share one optical centre
    where the emoji pause and play symbols do not */
-#zoom #pauseBtn{font-size:13px;letter-spacing:1px;}
+#zoom #pauseBtn{font-size:12px;letter-spacing:1px;}
 
 /* ---------- pause ---------- */
 /* A dedicated, always-reachable control — distinct from the pausing that
@@ -108,12 +111,31 @@ canvas{display:block;position:fixed;inset:0;}
   letter-spacing:.08em;color:var(--sun);}
 #pauseScreen .pcard span{display:block;margin-top:6px;font-size:11.5px;opacity:.7;font-weight:600;}
 #pauseScreen .pacts{display:flex;gap:8px;margin-top:16px;}
-#pauseScreen .pacts button{flex:1;min-height:44px;padding:10px 14px;border:0;border-radius:10px;
+#pauseScreen .pacts button,#pauseScreen .pset{min-height:42px;padding:10px 14px;border:0;border-radius:10px;
   font-family:var(--font);font-weight:900;font-size:12px;letter-spacing:.04em;text-transform:uppercase;
-  white-space:nowrap;}
+  white-space:nowrap;cursor:pointer;}
+#pauseScreen .pacts button{flex:1;}
+#pauseScreen .pset{width:100%;margin-top:8px;background:#1c3342;color:var(--sand);border:2px solid var(--line);}
 #pauseScreen #pResume{background:var(--mint);color:#08131a;}
 #pauseScreen #pMenu{background:#2b4457;color:var(--sand);}
 #pauseScreen .pcard em{display:block;margin-top:10px;font-style:normal;font-size:9.5px;opacity:.45;font-weight:600;}
+
+/* ---------- settings ---------- */
+.sgroup{margin:14px 0;text-align:left;}
+.slabel{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin-bottom:7px;}
+.langs{display:flex;gap:7px;}
+.langs button{flex:1;padding:10px 6px;border-radius:10px;border:2px solid var(--line);background:#152836;
+  color:var(--sand);font-family:var(--font);cursor:pointer;text-align:center;}
+.langs button b{display:block;font-size:13px;font-weight:900;color:var(--sand);letter-spacing:.04em;}
+.langs button span{display:block;font-size:9.5px;opacity:.68;margin-top:2px;font-weight:600;}
+.langs button.on{border-color:var(--sun);background:linear-gradient(180deg,#2a4456,#152836);}
+.langs button.on b{color:var(--sun);}
+.stoggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:11px 13px;
+  border-radius:10px;border:2px solid var(--line);background:#152836;color:var(--sand);
+  font-family:var(--font);font-size:12.5px;font-weight:800;cursor:pointer;}
+.stoggle em{font-style:normal;padding:4px 10px;border-radius:99px;font-size:10.5px;font-weight:900;
+  letter-spacing:.04em;text-transform:uppercase;background:#0b161e;color:var(--sand);}
+.stoggle.on em{background:var(--mint);color:#08131a;}
 
 /* ---------- modal ---------- */
 /* building panel: a bottom sheet, so the island stays visible behind it */
@@ -162,8 +184,9 @@ canvas{display:block;position:fixed;inset:0;}
 .menu .go{margin-top:0}
 .menu .alt{background:#2b4457}
 .go{margin-top:14px;width:100%;padding:13px;border:0;border-radius:11px;background:var(--coral);
-  color:#fff;font-family:var(--font);font-weight:900;font-size:15px;letter-spacing:.06em;text-transform:uppercase;}
-.go:active{transform:scale(.97)}
+  color:#fff;font-family:var(--font);font-weight:900;font-size:15px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;}
+.go:active:not(:disabled){transform:scale(.97)}
+.go:disabled{opacity:.38;cursor:default}
 </style>
 </head>
 <body>
@@ -195,7 +218,9 @@ canvas{display:block;position:fixed;inset:0;}
 
 <div id="zoom">
   <button id="mute" aria-label="Music">🎵</button>
+  <button id="spdBtn" aria-label="Speed">1×</button>
   <button id="pauseBtn" aria-label="Pause">❚❚</button>
+  <button id="cfg" aria-label="Settings">⚙&#xFE0E;</button>
   <button id="help" aria-label="How to play">?</button>
   <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
 </div>
@@ -207,6 +232,7 @@ canvas{display:block;position:fixed;inset:0;}
     <button id="pResume" data-t="pz.resume">Resume</button>
     <button id="pMenu" data-t="pz.menu">Main Menu</button>
   </div>
+  <button class="pset" id="pSet" data-t="m.settings">Settings</button>
   <em data-t="pz.lose">Leaving now ends this chapter run.</em>
 </div></div>
 
@@ -235,25 +261,34 @@ const ri=(a,b)=>Math.floor(rnd(a,b+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 
 /* ---------- language ----------
-   window.__LANG__ is written in by the native shell before this script runs.
-   navigator.language is NOT trusted on its own: inside an iOS WKWebView it
-   reports the APP's resolved localisation rather than the device language, so
-   a bundle that doesn't declare Turkish reads as "en" on a Turkish phone. It
-   is only the fallback for opening this file directly in a browser. */
-const LANG=(function(){
-  let l=window.__LANG__;
-  if(!l){ try{ l=(navigator.language||'en').slice(0,2).toLowerCase(); }catch(e){ l='en'; } }
-  return l==='tr'?'tr':'en';
+   Priority: explicit user choice in Settings (localStorage) -> OS language
+   injected by App.tsx (window.__LANG__) -> browser navigator.language. */
+const LOC={en:'en-US',tr:'tr-TR',de:'de-DE'};
+function normLang(v){
+  if(!v) return null;
+  const c=String(v).trim().slice(0,2).toLowerCase();
+  return (c==='en'||c==='tr'||c==='de')?c:null;
+}
+let LANG=(function(){
+  try{ const saved=normLang(localStorage.getItem('soldecuba.lang')); if(saved) return saved; }catch(e){}
+  const inj=normLang(window.__LANG__);
+  if(inj) return inj;
+  try{ const nav=normLang(navigator.language); if(nav) return nav; }catch(e){}
+  return 'en';
 })();
 /* Turkish needs lang on the root element, or CSS text-transform:uppercase
    turns "i" into "I" instead of "İ" — and this UI uppercases a lot of labels. */
 document.documentElement.lang=LANG;
+if(window.__SAFE_TOP__) document.documentElement.style.setProperty('--safe-top', window.__SAFE_TOP__+'px');
 
-const fmt=n=>Math.round(n).toLocaleString(LANG==='tr'?'tr-TR':'en-US');
+const fmt=n=>(Math.round(n)||0).toLocaleString(LOC[LANG]||'en-US');
 // Compact form for the two HUD counters that can run into six digits.
-const fmtShort=n=> n<10000 ? fmt(n)
-  : n<1e6 ? (n/1000).toFixed(n<1e5?1:0)+(LANG==='tr'?' B':'k')
-  : (n/1e6).toFixed(1)+'M';
+const fmtShort=n=>{
+  const a=Math.abs(n);
+  if(a<10000) return fmt(n);
+  if(a<1e6) return (n/1000).toFixed(a<1e5?1:0)+(LANG==='tr'?' B':'k');
+  return (n/1e6).toFixed(1)+'M';
+};
 
 /* Strings, grouped by where they appear. Placeholders are {0},{1}. A missing
    key falls back to English rather than showing the raw key, so a partial
@@ -263,25 +298,30 @@ en:{
   'b.solar':'Solar','b.solar.sub':'Panel',
   'b.solar.info':'Produces by day. +15% on sand (no shade), +10% on hills.',
   'b.wind':'Wind','b.wind.sub':'Turbine',
-  'b.wind.info':'+30% on coast, +35% on hills/mountains. Adjacent turbines reduce each other.',
+  'b.wind.info':'+30% on coast, +20% on hills, +35% on mountains. Adjacent turbines reduce each other.',
   'b.batt':'Battery','b.batt.sub':'Storage',
   'b.batt.info':'Stores surplus by day, feeds cities at night.',
   'b.tree':'Palm','b.tree.sub':'Park',
   'b.tree.info':'Absorbs pollution, makes people happy.',
   'b.bio':'Biogás','b.bio.sub':'Cane',
-  'b.bio.info':'Burns cane waste, so it runs day and night — but it does smoke a little.',
+  'b.bio.info':'Burns cane waste day and night (+15% on cane fields) — smokes a little.',
   'b.offsh':'Offshore','b.offsh.sub':'Sea wind',
   'b.offsh.info':'Built out in the shallows, where the wind never drops.',
-  'ch0.flavor':'A small coastal town, dark and diesel-choked. A gentle start to prove clean energy works.',
-  'ch1.flavor':'A busier bay with more mouths to feed. Demand is rising and the storms come sooner.',
-  'ch2.flavor':'High in the hills, the wind is fierce and so are the hurricanes. Build wisely.',
-  'ch3.flavor':'The capital. Every soul on the island is watching — light it up for good.',
+  'b.grid':'Grid','b.grid.sub':'Substation',
+  'b.grid.info':'Boosts adjacent stations & batteries (+25% to +45%) and shields nearby turbines in storms.',
+  'ch0.flavor':'A sunny coastal peninsula, dark and diesel-choked. A gentle start to prove clean energy works.',
+  'ch1.flavor':'A crescent bay ringed by sugar cane fields. Demand is rising and cane waste is ready to burn.',
+  'ch2.flavor':'A steep mountain spine swept by fierce winds and early hurricanes. Take to the ridges and reefs.',
+  'ch3.flavor':'Scattered coral keys in shallow turquoise seas. Land is scarce — build your grid out over the water.',
+  'ch4.flavor':'Lush protected jungle and limestone mogotes in Viñales. Space is tight — wire smart substations to multiply every clearing.',
+  'ch5.flavor':'The capital and the whole sweeping island. Every soul in Cuba is watching — light it up for good.',
   'no.generic':'—','no.locked':'Unlocks in a later chapter','no.occupied':'Occupied',
   'no.seaOnly':'Offshore turbines go in the water','no.deep':'Too deep out here',
   'no.water':"Can't build on water",'no.jungle':"Don't touch the jungle",
   'no.palm':"Palm won't grow here",
   'no.pesos':'Not enough pesos','no.allowed':'Not allowed',
-  'ok.wind':'Great wind spot! +%{0}','ok.sun':'Sunny spot! +%{0}',
+  'ok.wind':'Great wind spot! +{0}%','ok.sun':'Sunny spot! +{0}%',
+  'ok.cane':'Rich cane spot! +{0}%','ok.grid':'Boosting {0} nearby stations!',
   'up.full':'Already at full capacity','up.noCity':"Can't demolish a city!",
   'up.diesel':'Diesel plant shut down! Air is clearing 🌬️',
   'up.sold':'Demolished, half refunded','up.lv':'Lv',
@@ -316,12 +356,13 @@ en:{
   'hud.peso':'Peso','hud.supply':'Supply','hud.demand':'Demand','hud.people':'People','hud.day':'Day',
   'hud.happy':'HAPPINESS','hud.green':'GREEN','hud.batt':'BATTERY',
   'p.people':'People','p.power':'Power','p.close':'Close','p.diesel':'Diesel plant',
-  'p.output':'Output','p.fuel':'Fuel','p.smoke':'Smoke','p.high':'High','p.shut':'Shut it down',
+  'p.output':'Output','p.fuel':'Fuel','p.smoke':'Smoke','p.high':'High','p.idle':'Idle','p.shut':'Shut it down',
   'p.level':'Level','p.now':'Now','p.peak':'Peak','p.storage':'Storage','p.site':'Site',
+  'p.boost':'Boost','p.linked':'Linked',
   'p.full':'Fully upgraded','p.upgrade':'Upgrade · {0} ₱','p.demolish':'Demolish',
   'm.tagline':'Light up the island on sun and wind.',
   'm.endless':'Endless Mode','m.continue':'Continue','m.start':'Start the campaign',
-  'm.chapters':'Chapters','m.how':'How to play','m.back':'Back',
+  'm.chapters':'Chapters','m.how':'How to play','m.settings':'Settings','m.back':'Back',
   'm.chTitle':'CHAPTERS','m.best':'Best streak: {0} days',
   'm.goal':'Goal:','m.chOf':'Chapter {0} of {1}','m.noTarget':'No target — beat your record',
   'm.endlessTitle':'ENDLESS<br><em>MODE</em>',
@@ -329,6 +370,7 @@ en:{
   'm.survive':'Survive.','m.target':'Happiness {0}% · Green {1}% · Diesel ≤ {2}',
   'm.rowTarget':'Happiness {0}% · Green {1}%',
   'm.begin':'Begin','m.keep':'Keep Shining',
+  's.title':'SETTINGS','s.lang':'Language','s.music':'Music','s.on':'On','s.off':'Off',
   'h.title':'HOW TO<br><em>PLAY</em>',
   'h.intro':'The island runs on dirty diesel. You are the new energy minister: harness <b>sun and wind</b>, light up the people and make them happy.',
   'h.1':'Place <b>panels</b> on sand and hills — no shade, plenty of sun.',
@@ -337,7 +379,8 @@ en:{
   'h.4':'<b>Tap any building</b> to see how it is doing, upgrade it, or tear it down.',
   'h.5':'Fail to meet demand and the lights go out, and people get upset.',
   'h.6':"Once green energy is enough, <b>shut down the diesels</b> — that's the real fiesta.",
-  'h.7':'New kinds of station unlock as you win chapters.',
+  'h.7':'Plant <b>palms</b> to clear smoke and push happiness to the top.',
+  'h.8':'New kinds of station unlock as you win chapters.',
   'h.ok':'Got it',
   'r.win':'¡VIVA LA<br><em>ENERGÍA!</em>',
   'r.winBody':"{0} is now fully lit by renewable energy. Turbines are spinning, panels are shining, and there's music in the squares. The last diesel stack has fallen silent.",
@@ -355,25 +398,30 @@ tr:{
   'b.solar':'Güneş','b.solar.sub':'Panel',
   'b.solar.info':'Gündüz üretir. Kumda +%15 (gölge yok), tepelerde +%10.',
   'b.wind':'Rüzgâr','b.wind.sub':'Türbin',
-  'b.wind.info':'Kıyıda +%30, tepe ve dağlarda +%35. Yan yana türbinler birbirinin rüzgârını keser.',
+  'b.wind.info':'Kıyıda +%30, tepede +%20, dağda +%35. Yan yana türbinler birbirinin rüzgârını keser.',
   'b.batt':'Batarya','b.batt.sub':'Depo',
   'b.batt.info':'Gündüz fazlayı biriktirir, gece şehirleri besler.',
   'b.tree':'Palmiye','b.tree.sub':'Park',
   'b.tree.info':'Kirliliği emer, halkı mutlu eder.',
   'b.bio':'Biyogaz','b.bio.sub':'Kamış',
-  'b.bio.info':'Kamış atığı yakar, bu yüzden gece gündüz çalışır — ama azıcık da tütüyor.',
+  'b.bio.info':'Kamış atığı yakar, gece gündüz çalışır (kamış tarlasında +%15) — azıcık tütse de.',
   'b.offsh':'Açık Deniz','b.offsh.sub':'Deniz rüzgârı',
   'b.offsh.info':'Sığ sulara kurulur; rüzgârın hiç kesilmediği yere.',
-  'ch0.flavor':'Küçük bir kıyı kasabası, karanlık ve mazot kokuyor. Temiz enerjinin işe yaradığını kanıtlamak için sakin bir başlangıç.',
-  'ch1.flavor':'Daha kalabalık bir körfez, doyurulacak daha çok boğaz. Talep yükseliyor ve fırtınalar daha erken geliyor.',
-  'ch2.flavor':'Tepelerin yükseğinde; rüzgâr da sert, kasırgalar da. Akıllı kur.',
-  'ch3.flavor':'Başkent. Adadaki herkes izliyor — burayı temelli aydınlat.',
+  'b.grid':'Trafo','b.grid.sub':'Şebeke',
+  'b.grid.info':'Komşu santral ve bataryaları güçlendirir (+%25–45), fırtınada yakın türbinleri korur.',
+  'ch0.flavor':'Güneşli bir kıyı yarımadası, karanlık ve mazot kokuyor. Temiz enerjiyi kanıtlamak için sakin bir başlangıç.',
+  'ch1.flavor':'Şeker kamışı tarlalarıyla çevrili hilal bir körfez. Talep yükseliyor ve kazanlar kamış bekliyor.',
+  'ch2.flavor':'Sert rüzgârların ve erken kasırgaların dövdüğü dik bir sıradağ. Sırtlara ve sığ resiflere açıl.',
+  'ch3.flavor':'Turkuaz sığlıklara dağılmış mercan adacıkları. Kara çok az — şebekeyi denizin üstüne kur.',
+  'ch4.flavor':"Viñales'in dokunulmaz sık ormanları ve kireçtaşı tepeleri. Alan dar — her açıklığı trafolarla katla.",
+  'ch5.flavor':'Başkent ve uzanan büyük ada. Küba’daki herkes izliyor — burayı temelli aydınlat.',
   'no.generic':'—','no.locked':'İleriki bir bölümde açılıyor','no.occupied':'Burası dolu',
   'no.seaOnly':'Açık deniz türbini suya kurulur','no.deep':'Burası fazla derin',
   'no.water':'Suya inşa edilemez','no.jungle':'Ormana dokunma',
   'no.palm':'Palmiye burada yetişmez',
   'no.pesos':'Peso yetmiyor','no.allowed':'Buraya olmaz',
   'ok.wind':'Harika rüzgâr noktası! +%{0}','ok.sun':'Güneşli nokta! +%{0}',
+  'ok.cane':'Verimli kamış noktası! +%{0}','ok.grid':'{0} komşu istasyonu güçlendiriyor!',
   'up.full':'Zaten tam kapasitede','up.noCity':'Şehir yıkılmaz!',
   'up.diesel':'Mazot santrali kapandı! Hava temizleniyor 🌬️',
   'up.sold':'Yıkıldı, yarısı geri ödendi','up.lv':'Sv',
@@ -408,12 +456,13 @@ tr:{
   'hud.peso':'Peso','hud.supply':'Üretim','hud.demand':'Talep','hud.people':'Nüfus','hud.day':'Gün',
   'hud.happy':'MUTLULUK','hud.green':'YEŞİL','hud.batt':'BATARYA',
   'p.people':'Nüfus','p.power':'Elektrik','p.close':'Kapat','p.diesel':'Mazot santrali',
-  'p.output':'Üretim','p.fuel':'Yakıt','p.smoke':'Duman','p.high':'Yüksek','p.shut':'Kapat gitsin',
+  'p.output':'Üretim','p.fuel':'Yakıt','p.smoke':'Duman','p.high':'Yüksek','p.idle':'Boşta','p.shut':'Kapat gitsin',
   'p.level':'Seviye','p.now':'Şu an','p.peak':'Tepe','p.storage':'Depolama','p.site':'Konum',
+  'p.boost':'Güç','p.linked':'Bağlı',
   'p.full':'Tam yükseltildi','p.upgrade':'Yükselt · {0} ₱','p.demolish':'Yık',
   'm.tagline':'Adayı güneş ve rüzgârla aydınlat.',
   'm.endless':'Sonsuz Mod','m.continue':'Devam et','m.start':'Kampanyayı başlat',
-  'm.chapters':'Bölümler','m.how':'Nasıl oynanır','m.back':'Geri',
+  'm.chapters':'Bölümler','m.how':'Nasıl oynanır','m.settings':'Ayarlar','m.back':'Geri',
   'm.chTitle':'BÖLÜMLER','m.best':'En iyi seri: {0} gün',
   'm.goal':'Hedef:','m.chOf':'Bölüm {0} / {1}','m.noTarget':'Hedef yok — rekorunu kır',
   'm.endlessTitle':'SONSUZ<br><em>MOD</em>',
@@ -421,6 +470,7 @@ tr:{
   'm.survive':'Ayakta kal.','m.target':'Mutluluk %{0} · Yeşil %{1} · Mazot ≤ {2}',
   'm.rowTarget':'Mutluluk %{0} · Yeşil %{1}',
   'm.begin':'Başla','m.keep':'Işıldamaya devam',
+  's.title':'AYARLAR','s.lang':'Dil','s.music':'Müzik','s.on':'Açık','s.off':'Kapalı',
   'h.title':'NASIL<br><em>OYNANIR</em>',
   'h.intro':'Ada kirli mazotla dönüyor. Yeni enerji bakanı sensin: <b>güneşi ve rüzgârı</b> topla, halkı aydınlat ve mutlu et.',
   'h.1':'<b>Panelleri</b> kuma ve tepelere koy — gölge yok, güneş bol.',
@@ -429,7 +479,8 @@ tr:{
   'h.4':'<b>Herhangi bir binaya dokun</b>; durumunu gör, yükselt ya da yık.',
   'h.5':'Talebi karşılayamazsan ışıklar söner ve halk küser.',
   'h.6':'Yeşil enerji yettiğinde <b>mazot santrallerini kapat</b> — asıl fiesta o.',
-  'h.7':'Bölümleri kazandıkça yeni santral türleri açılır.',
+  'h.7':'Dumanı temizlemek ve mutluluğu zirveye taşımak için <b>palmiye</b> dik.',
+  'h.8':'Bölümleri kazandıkça yeni santral türleri açılır.',
   'h.ok':'Anladım',
   'r.win':'¡VIVA LA<br><em>ENERGÍA!</em>',
   'r.winBody':'{0} artık tamamen yenilenebilir enerjiyle aydınlanıyor. Türbinler dönüyor, paneller parlıyor ve meydanlarda müzik var. Son mazot bacası da sustu.',
@@ -442,11 +493,125 @@ tr:{
   'r.enterEndless':'Sonsuz Moda Geç',
   'pz.title':'DURAKLADI','pz.hint':'Devam için ekrana dokun',
   'pz.resume':'Devam et','pz.menu':'Ana Menü','pz.lose':'Şimdi çıkarsan bu bölüm baştan başlar.',
+},
+de:{
+  'b.solar':'Solar','b.solar.sub':'Modul',
+  'b.solar.info':'Liefert tagsüber Strom. +15 % auf Sand (kein Schatten), +10 % auf Hügeln.',
+  'b.wind':'Wind','b.wind.sub':'Turbine',
+  'b.wind.info':'+30 % an der Küste, +20 % auf Hügeln, +35 % im Gebirge. Benachbarte Turbinen bremsen sich.',
+  'b.batt':'Batterie','b.batt.sub':'Speicher',
+  'b.batt.info':'Speichert Überschuss am Tag und versorgt Städte bei Nacht.',
+  'b.tree':'Palme','b.tree.sub':'Park',
+  'b.tree.info':'Bindet Abgase und hebt die Laune der Menschen.',
+  'b.bio':'Biogas','b.bio.sub':'Rohr',
+  'b.bio.info':'Verbrennt Zuckerrohrabfall rund um die Uhr (+15 % auf Rohrfeldern) — raucht leicht.',
+  'b.offsh':'Offshore','b.offsh.sub':'Seewind',
+  'b.offsh.info':'Steht im flachen Meer, wo der Wind niemals einschläft.',
+  'b.grid':'Trafo','b.grid.sub':'Netz',
+  'b.grid.info':'Verstärkt Nachbaranlagen & Akkus (+25–45 %) und schützt nahe Turbinen im Sturm.',
+  'ch0.flavor':'Eine sonnige Küstenhalbinsel im Dieselqualm. Ein sanfter Auftakt, um saubere Energie zu beweisen.',
+  'ch1.flavor':'Eine Sichelbucht voller Zuckerrohrfelder. Der Bedarf steigt und Rohrabfall wartet auf die Kessel.',
+  'ch2.flavor':'Ein steiler Gebirgskamm mit heftigem Wind und frühen Hurrikanen. Nutze Gipfel und flache Riffe.',
+  'ch3.flavor':'Verstreute Koralleninseln im türkisen Flachwasser. Land ist knapp — baue dein Netz hinaus aufs Meer.',
+  'ch4.flavor':'Dichter geschützter Dschungel und Kalkstein-Mogotes in Viñales. Wenig Platz — bündele Kraftwerke um Trafos.',
+  'ch5.flavor':'Die Hauptstadt und die große Insel. Ganz Kuba schaut zu — bring sie endgültig zum Leuchten.',
+  'no.generic':'—','no.locked':'Wird in einem späteren Kapitel frei','no.occupied':'Bereits belegt',
+  'no.seaOnly':'Offshore-Turbinen gehören ins Wasser','no.deep':'Hier draußen zu tief',
+  'no.water':'Kein Bau auf Wasser','no.jungle':'Den Dschungel nicht antasten',
+  'no.palm':'Palmen wachsen hier nicht',
+  'no.pesos':'Nicht genug Pesos','no.allowed':'Hier nicht möglich',
+  'ok.wind':'Starker Windplatz! +{0} %','ok.sun':'Sonniger Platz! +{0} %',
+  'ok.cane':'Reiches Rohrfeld! +{0} %','ok.grid':'Verstärkt {0} Nachbaranlagen!',
+  'up.full':'Bereits voll ausgebaut','up.noCity':'Städte werden nicht abgerissen!',
+  'up.diesel':'Dieselwerk abgeschaltet! Die Luft wird klarer 🌬️',
+  'up.sold':'Abgerissen, Hälfte erstattet','up.lv':'St',
+  'w.storm':'⚠️ HURRIKAN IM ANMARSCH — Turbinen gestoppt!','w.stormEnd':'Sturm verzogen ☀️',
+  'w.town':'🏘️ Neue Siedlung gegründet: {0}','w.fuelBill':'Dieselrechnung bezahlt 💸',
+  'w.record':'🏆 Neuer Rekord: {0} Tage!','w.tankerEnd':'Der Tanker-Deal ist ausgelaufen',
+  'w.loanPaid':'Kredit vollständig abbezahlt',
+  'e.tanker.t':'Ein Tanker vor Havanna',
+  'e.tanker.b':'Ein amerikanischer Energiehändler ankert in der Bucht. Dreißig Tage Diesel, sagt er, fast geschenkt. Seine Leute wären gern behilflich — und möchten mitreden, was du als Nächstes baust.',
+  'e.tanker.a':'Treibstoff annehmen','e.tanker.ar':'Der Tanker löscht. Die Schlote rauchen wieder 🛢️',
+  'e.tanker.bb':'Wegschicken','e.tanker.br':'Der Tanker zieht ab. Die Lichter bleiben vorerst gedimmt.',
+  'e.harvest.t':'Die Zuckerrohrernte ist eingebracht',
+  'e.harvest.b':'Die Mühlen quellen über vor Bagasse. Sie kann in die Kessel gefahren oder heute gegen Bargeld an Kooperativen verkauft werden.',
+  'e.harvest.a':'Verstromen','e.harvest.ar':'Rohrabfall rollt zu den Kesseln 🌾',
+  'e.harvest.bb':'Überschuss verkaufen','e.harvest.br':'Bagasse verkauft — +420 ₱',
+  'e.blackout.t':'Zu wenig für alle',
+  'e.blackout.b':'Heute Nacht reicht der Strom nicht für alle. In der Hauptstadt stehen Fabriken und Kliniken, auf dem Land leben alle anderen.',
+  'e.blackout.a':'Hauptstadt versorgen','e.blackout.ar':'Die Hauptstadt bleibt hell. Das Umland merkt es sich.',
+  'e.blackout.bb':'Gleichmäßig teilen','e.blackout.br':'Etwas weniger für alle, aber niemand wird zurückgelassen.',
+  'e.loan.t':'Eine Kreditlinie',
+  'e.loan.b':'Eine Entwicklungsbank streckt dir 900 Pesos auf die nächste Saison vor. Die Tilgung startet sofort — egal, was das Wetter macht.',
+  'e.loan.a':'Kredit aufnehmen','e.loan.ar':'900 ₱ ausgezahlt — Raten starten morgen',
+  'e.loan.bb':'Ohne auskommen','e.loan.br':'Keine Schulden. Knapper, aber frei.',
+  'e.eng.t':'Deine beste Ingenieurin geht',
+  'e.eng.b':'Sie hat ein Angebot aus Mexiko und dein halbes Team ausgebildet. Du kannst beim Gehalt gleichziehen oder zusehen, wie eine Anlage ihre Abstimmung verliert.',
+  'e.eng.a':'Angebot mitgehen','e.eng.ar':'Sie bleibt — und das Team mit ihr.',
+  'e.eng.bb':'Ziehen lassen','e.eng.br':'Ohne sie fällt eine Anlage auf St {0}',
+  'e.fore.t':'Die Saison kippt',
+  'e.fore.b':'Meteorologen beobachten ein Tief im Osten. Die Turbinen zu sichern kostet einiges, und vielleicht zieht der Sturm noch vorbei.',
+  'e.fore.a':'Jetzt sichern','e.fore.ar':'Turbinen gesichert. Soll er kommen.',
+  'e.fore.bb':'Risiko eingehen','e.fore.br':'Nichts ausgegeben. Nichts gesichert.',
+  'hud.peso':'Peso','hud.supply':'Ertrag','hud.demand':'Bedarf','hud.people':'Leute','hud.day':'Tag',
+  'hud.happy':'ZUFRIEDEN','hud.green':'GRÜN','hud.batt':'AKKU',
+  'p.people':'Leute','p.power':'Strom','p.close':'Schließen','p.diesel':'Dieselwerk',
+  'p.output':'Leistung','p.fuel':'Sprit','p.smoke':'Rauch','p.high':'Hoch','p.idle':'Ruht','p.shut':'Abschalten',
+  'p.level':'Stufe','p.now':'Jetzt','p.peak':'Spitze','p.storage':'Speicher','p.site':'Standort',
+  'p.boost':'Bonus','p.linked':'Verbunden',
+  'p.full':'Voll ausgebaut','p.upgrade':'Ausbau · {0} ₱','p.demolish':'Abreißen',
+  'm.tagline':'Versorge die Insel mit Sonne und Wind.',
+  'm.endless':'Endlosmodus','m.continue':'Fortsetzen','m.start':'Kampagne starten',
+  'm.chapters':'Kapitel','m.how':'Spielanleitung','m.settings':'Einstellungen','m.back':'Zurück',
+  'm.chTitle':'KAPITEL','m.best':'Beste Serie: {0} Tage',
+  'm.goal':'Ziel:','m.chOf':'Kapitel {0} von {1}','m.noTarget':'Kein Ziel — knacke deinen Rekord',
+  'm.endlessTitle':'ENDLOS-<br><em>MODUS</em>',
+  'm.endlessBody':'Jedes Kapitel leuchtet. Halte die Insel so lange wie möglich am Strahlen. Bester Lauf: <b>{0} Tage</b>.',
+  'm.survive':'Durchhalten.','m.target':'Zufrieden {0} % · Grün {1} % · Diesel ≤ {2}',
+  'm.rowTarget':'Zufrieden {0} % · Grün {1} %',
+  'm.begin':'Starten','m.keep':'Weiterleuchten',
+  's.title':'EINSTELLUNGEN','s.lang':'Sprache','s.music':'Musik','s.on':'Ein','s.off':'Aus',
+  'h.title':'SPIEL-<br><em>ANLEITUNG</em>',
+  'h.intro':'Die Insel läuft mit schmutzigem Diesel. Als neuer Energieminister nutzt du <b>Sonne und Wind</b>, bringst Licht und machst die Menschen glücklich.',
+  'h.1':'Baue <b>Solarmodule</b> auf Sand und Hügeln — kein Schatten, volle Sonne.',
+  'h.2':'Reihe <b>Turbinen</b> an Küsten und Bergen auf — aber nicht direkt nebeneinander, sonst nehmen sie sich den Wind.',
+  'h.3':'<b>Speicher</b> sichern den Tagesüberschuss und versorgen die Städte nachts.',
+  'h.4':'<b>Tippe auf ein Gebäude</b>, um Werte zu prüfen, auszubauen oder abzureißen.',
+  'h.5':'Deckst du den Bedarf nicht, gehen die Lichter aus und die Stimmung sinkt.',
+  'h.6':'Reicht der Ökostrom aus, <b>schalte die Dieselwerke ab</b> — dann beginnt die Fiesta.',
+  'h.7':'Pflanze <b>Palmen</b>, um Rauch zu binden und die Zufriedenheit auf die Spitze zu treiben.',
+  'h.8':'Mit jedem gewonnenen Kapitel schaltest du neue Kraftwerkstypen frei.',
+  'h.ok':'Verstanden',
+  'r.win':'¡VIVA LA<br><em>ENERGÍA!</em>',
+  'r.winBody':'{0} leuchtet jetzt komplett mit erneuerbarer Energie. Turbinen drehen sich, Module glänzen, auf den Plätzen spielt Musik. Der letzte Dieselschlot schweigt.',
+  'r.day':'Tag','r.pop':'Leute','r.settle':'{0} Siedlungen',
+  'r.happy':'Zufriedenheit','r.green':'Grün','r.treasury':'Kasse',
+  'r.next':'Nächstes Kapitel','r.results':'Ergebnis ansehen',
+  'r.done':'KAMPAGNE<br><em>GESCHAFFT</em>',
+  'r.doneBody':'Jeder Winkel Kubas läuft nun mit Sonne und Wind. Von Puerto Vista bis Habana Libre — die ganze Insel strahlt.',
+  'r.doneEndless':'Der <b>Endlosmodus</b> ist frei. Halte die Lichter so lange wie möglich an und jage deinen Rekord.',
+  'r.enterEndless':'Endlosmodus starten',
+  'pz.title':'PAUSIERT','pz.hint':'Zum Fortsetzen irgendwo tippen',
+  'pz.resume':'Weiter','pz.menu':'Hauptmenü','pz.lose':'Verlassen beendet diesen Kapitellauf.',
 }};
 function t(k,...a){
   const s=(STR[LANG]&&STR[LANG][k])!==undefined?STR[LANG][k]:STR.en[k];
   if(s===undefined) return k;
   return a.length?s.replace(/\{(\d)\}/g,(m,i)=>a[+i]):s;
+}
+function applyStaticTranslations(){
+  document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=t(el.dataset.t);});
+}
+function setLang(l){
+  const nl=normLang(l);
+  if(!nl) return;
+  LANG=nl;
+  document.documentElement.lang=LANG;
+  try{ localStorage.setItem('soldecuba.lang',LANG); }catch(e){}
+  applyStaticTranslations();
+  buildDock();
+  hud();
+  if(infoCell) openInfo(infoCell);
 }
 
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
@@ -478,25 +643,84 @@ function noise2(scale){
   };
 }
 
-function genIsland(){
+function genIsland(shape='cuba'){
   const n1=noise2(4.2), n2=noise2(2.1), nj=noise2(3.0);
   const cx=(MW-1)/2, cy=(MH-1)/2;
+  const keys=[[-5.4,-0.9,3.1],[-1.4,1.3,2.9],[2.5,-1.1,3.0],[5.8,0.9,2.7]];
   map=[];props=[];
   for(let y=0;y<MH;y++){
     const row=[];
     for(let x=0;x<MW;x++){
       const dx=x-cx, dy=y-cy;
       const U=(dx-dy)/2, V=(dx+dy)/2;          // horizontal/vertical screen axes
-      const d=Math.sqrt((U/9.6)**2+(V/3.9)**2); // long and thin like Cuba
-      const h=1-d + (n1(x,y)-.5)*.62 + (n2(x,y)-.5)*.22;
-      let t;
-      if(h<-0.10) t='deep';
-      else if(h<0.05) t='sea';
-      else if(h<0.11) t='reef';
-      else if(h<0.20) t='sand';
-      else if(h<0.66) t=(nj(x,y)>0.60)?'jung':(nj(x,y)<0.34?'cane':'grass');
-      else if(h<0.84) t='hill';
-      else t='mount';
+      const nz=(n1(x,y)-.5)*.56 + (n2(x,y)-.5)*.20;
+      let h, t, jv=nj(x,y);
+
+      if(shape==='coast'){                     // Ch 1: wide sandy coastal peninsula
+        const d=Math.sqrt((U/7.6)**2+(V/4.3)**2);
+        h=.98-d+nz*.92;
+        if(h<-.10) t='deep';
+        else if(h<.04) t='sea';
+        else if(h<.11) t='reef';
+        else if(h<.28) t='sand';
+        else if(h<.68) t=jv>.70?'jung':(jv<.28?'cane':'grass');
+        else if(h<.86) t='hill';
+        else t='mount';
+      }else if(shape==='bay'){                 // Ch 2: crescent lagoon & lush cane plains
+        const d=Math.sqrt((U/8.9)**2+((V+.4)/4.5)**2);
+        const bay=.62*Math.exp(-(((U-1.3)/3.3)**2+((V-2.0)/2.3)**2));
+        h=1.04-d-bay+nz*.90;
+        if(bay>.20&&h<.11) h=Math.max(h,-.03); // keep bay shallow turquoise
+        if(h<-.10) t='deep';
+        else if(h<.04) t='sea';
+        else if(h<.11) t='reef';
+        else if(h<.20) t='sand';
+        else if(h<.68) t=jv>.66?'jung':(jv<.52?'cane':'grass');
+        else if(h<.85) t='hill';
+        else t='mount';
+      }else if(shape==='ridge'){               // Ch 3: Sierra mountain spine & reef shelf
+        const d=Math.sqrt((U/9.4)**2+(V/3.5)**2);
+        const spine=.30*Math.exp(-((V/1.55)**2))*Math.exp(-((U/7.5)**2));
+        h=.94-d+spine+nz*.95;
+        if(h<-.12) t='deep';
+        else if(h<.02) t='sea';
+        else if(h<.12) t='reef';
+        else if(h<.19) t='sand';
+        else if(h<.56) t=jv>.62?'jung':(jv<.32?'cane':'grass');
+        else if(h<.76) t='hill';
+        else t='mount';
+      }else if(shape==='keys'){                // Ch 4: coral archipelago in shallow reefs
+        let bk=-1;
+        for(const[ku,kv,kr]of keys) bk=Math.max(bk,1-Math.hypot(U-ku,V-kv)/kr);
+        const bank=1-Math.sqrt((U/9.9)**2+(V/4.9)**2);
+        h=Math.max(bk*.64, bank*.15-.03) + nz*.62;
+        if(h<-.11) t='deep';
+        else if(h<.03) t='sea';
+        else if(h<.12) t='reef';
+        else if(h<.26) t='sand';
+        else if(h<.58) t=jv>.66?'jung':(jv<.34?'cane':'grass');
+        else t='hill';
+      }else if(shape==='valley'){              // Ch 5: protected Viñales jungle & mogotes
+        const d=Math.sqrt((U/8.8)**2+(V/4.7)**2);
+        h=1.05-d+nz*1.04;
+        if(h<-.10) t='deep';
+        else if(h<.05) t='sea';
+        else if(h<.11) t='reef';
+        else if(h<.18) t='sand';
+        else if(h<.68) t=jv>.44?'jung':(jv<.24?'cane':'grass');
+        else if(h<.83) t='hill';
+        else t='mount';
+      }else{                                   // Ch 6 / Cuba: sweeping classic island
+        const d=Math.sqrt((U/9.6)**2+(V/3.9)**2);
+        h=1-d+(n1(x,y)-.5)*.62+(n2(x,y)-.5)*.22;
+        if(h<-.10) t='deep';
+        else if(h<.05) t='sea';
+        else if(h<.11) t='reef';
+        else if(h<.20) t='sand';
+        else if(h<.66) t=jv>.60?'jung':(jv<.34?'cane':'grass');
+        else if(h<.84) t='hill';
+        else t='mount';
+      }
       row.push({t,x,y,b:null,h});
     }
     map.push(row);
@@ -505,9 +729,11 @@ function genIsland(){
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
     const c=map[y][x];
     c.coast=false;
-    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
-      const n=at(x+dx,y+dy);
-      if(!n||!T[n.t].land){c.coast=true;break;}
+    if(T[c.t].land){
+      for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+        const n=at(x+dx,y+dy);
+        if(!n||!T[n.t].land){c.coast=true;break;}
+      }
     }
     if(c.t==='jung'&&Math.random()<.85) props.push({x,y,k:'palm',s:rnd(.8,1.15),o:rnd(-8,8)});
     else if(c.t==='sand'&&c.coast&&Math.random()<.25) props.push({x,y,k:'palm',s:rnd(.7,1),o:rnd(-8,8)});
@@ -524,10 +750,11 @@ const land=c=>c&&T[c.t].land>0;
 const DEFS={
   solar :{cost:130, c:'#f0b429', peak:4,   unlock:0},
   wind  :{cost:245, c:'#7FD1C1', peak:7,   unlock:0},
-  batt  :{cost:200, c:'#9BD3E8', cap:45, rate:9, unlock:0},
+  batt  :{cost:200, c:'#9BD3E8', cap:56, rate:11, unlock:0},
   tree  :{cost:45,  c:'#2E7D32', peak:0,   unlock:0},
-  bio   :{cost:290, c:'#A8C93F', peak:3.4, unlock:1},
+  bio   :{cost:290, c:'#A8C93F', peak:3.8, unlock:1},
   offsh :{cost:430, c:'#4FD1E8', peak:11,  unlock:2},
+  grid  :{cost:260, c:'#FFB347', boost:[.25,.35,.45], unlock:4},
 };
 const dNm  =k=>t('b.'+k);
 const dSub =k=>t('b.'+k+'.sub');
@@ -538,27 +765,33 @@ const LVLCOST=[0,.80,1.30];
 const MAXLVL=3;
 const lvlOf=b=>LVLMUL[(b.lvl||1)-1];
 const upCost=b=>Math.round(DEFS[b.k].cost*LVLCOST[b.lvl||1]);
-// Storage scales with level, same as everything else that gets upgraded.
-function battCap(){ let c=0; for(const b of G.builds) if(b.k==='batt') c+=DEFS[b.k].cap*lvlOf(b); return c; }
-function battRate(){ let r=0; for(const b of G.builds) if(b.k==='batt') r+=DEFS[b.k].rate*lvlOf(b); return r; }
+// Storage scales with level and adjacent substation boost.
+function battCap(){ let c=0; for(const b of G.builds) if(b.k==='batt') c+=DEFS[b.k].cap*lvlOf(b)*(b.eff||1); return c; }
+function battRate(){ let r=0; for(const b of G.builds) if(b.k==='batt') r+=DEFS[b.k].rate*lvlOf(b)*(b.eff||1); return r; }
 
 const NAMES=['La Habana','Viñales','Trinidad','Cienfuegos','Santiago','Varadero','Baracoa','Camagüey','Holguín','Matanzas','Remedios','Gibara'];
 
 /* ---------- chapters ---------- */
 /* Place names are Spanish and stay Spanish; only the flavour text translates. */
 const CHAPTERS=[
-  {name:'Puerto Vista',
-   startPeso:500, startVillages:3, startDiesels:2, targetHappy:90, targetGreen:.95, maxDiesels:0,
-   eventMods:{stormMul:1, demandMul:1}},
-  {name:'Bahía Verde',
-   startPeso:450, startVillages:4, startDiesels:3, targetHappy:92, targetGreen:.96, maxDiesels:0,
-   eventMods:{stormMul:.85, demandMul:1.15}},
-  {name:'Sierra Alta',
-   startPeso:400, startVillages:4, startDiesels:3, targetHappy:94, targetGreen:.97, maxDiesels:0,
-   eventMods:{stormMul:.7, demandMul:1.25}},
-  {name:'Habana Libre',
-   startPeso:350, startVillages:5, startDiesels:4, targetHappy:96, targetGreen:.98, maxDiesels:0,
-   eventMods:{stormMul:.55, demandMul:1.4}},
+  {name:'Puerto Vista', shape:'coast', minLand:52, maxVillages:4, maxPop:18,
+   startPeso:520, startVillages:3, startDiesels:2, targetHappy:88, targetGreen:.94, maxDiesels:0,
+   eventMods:{stormMul:1.15, demandMul:.95}},
+  {name:'Bahía Verde', shape:'bay', minLand:52, maxVillages:5, maxPop:21,
+   startPeso:480, startVillages:4, startDiesels:3, targetHappy:90, targetGreen:.95, maxDiesels:0,
+   eventMods:{stormMul:.95, demandMul:1.05}},
+  {name:'Sierra Alta', shape:'ridge', minLand:42, maxVillages:6, maxPop:23,
+   startPeso:480, startVillages:4, startDiesels:3, targetHappy:91, targetGreen:.95, maxDiesels:0,
+   eventMods:{stormMul:.82, demandMul:1.12}},
+  {name:'Cayos del Sur', shape:'keys', minLand:34, maxVillages:5, maxPop:22,
+   startPeso:500, startVillages:4, startDiesels:3, targetHappy:92, targetGreen:.96, maxDiesels:0,
+   eventMods:{stormMul:.76, demandMul:1.18}},
+  {name:'Valle de Viñales', shape:'valley', minLand:40, maxVillages:6, maxPop:24,
+   startPeso:520, startVillages:5, startDiesels:3, targetHappy:94, targetGreen:.96, maxDiesels:0,
+   eventMods:{stormMul:.72, demandMul:1.20}},
+  {name:'Habana Libre', shape:'cuba', minLand:58, maxVillages:8, maxPop:27,
+   startPeso:540, startVillages:5, startDiesels:4, targetHappy:95, targetGreen:.96, maxDiesels:0,
+   eventMods:{stormMul:.66, demandMul:1.25}},
 ];
 const chFlavor=i=>t('ch'+i+'.flavor');
 const curMods=()=>(CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1]).eventMods;
@@ -584,10 +817,10 @@ function loadProgress(){
     const raw=localStorage.getItem('soldecuba.progress');
     if(!raw) return;
     const p=JSON.parse(raw);
-    G.chapterUnlocked=clamp(p.chapterUnlocked|0,0,CHAPTERS.length-1);
+    G.campaignDone=!!p.campaignDone;
+    G.chapterUnlocked=G.campaignDone?(CHAPTERS.length-1):clamp(p.chapterUnlocked|0,0,CHAPTERS.length-1);
     G.chapter=G.chapterUnlocked;
     G.endlessBest=p.endlessBest|0;
-    G.campaignDone=!!p.campaignDone;
     // The campaign is over: come back into Endless, not the last chapter again.
     if(G.campaignDone) G.mode='endless';
   }catch(e){}
@@ -637,21 +870,34 @@ function spawnDiesel(){
 }
 
 function newGame(){
+  const ch=CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1];
+  const shape=G.mode==='endless'?pick(['cuba','bay','ridge','keys','valley']):(ch.shape||'cuba');
+  const minOk=G.mode==='endless'?36:(ch.minLand||45);
   // regenerate until a habitable island appears
-  for(let tries=0;tries<40;tries++){
-    genIsland();
+  for(let tries=0;tries<50;tries++){
+    genIsland(shape);
     let ok=0;
     for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=map[y][x].t;if(t==='grass'||t==='cane'||t==='sand')ok++;}
-    if(ok>=60) break;
+    if(ok>=minOk) break;
   }
-  const ch=CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1];
   G.peso=ch.startPeso;G.hour=6;G.day=1;G.happy=50;G.pollution=0;G.battery=0;
   G.villages=[];G.diesels=[];G.builds=[];G.nameI=0;G.won=false;G.blackout=0;
-  G.dayGreen={g:0,t:0};G.greenDay=0;G.storm=0;G.stormNext=rnd(90,150)*curMods().stormMul;
+  G.prod=0;G.dem=0;G.ren=0;G.capNow=0;G.dayFuelPaid=0;
+  G.dayGreen={g:0,t:0};G.greenDay=0;
+  G.hist=Array.from({length:24},()=>({g:0,t:0}));G.lastHIdx=6;G.elapsedH=0;
+  G.wind=.5;G.windT=0;G.windTarget=.5;G.cloud=.15;G.cloudT=0;G.cloudTarget=.15;
+  G.storm=0;G.stormNext=rnd(90,150)*curMods().stormMul;G.braced=0;G.shake=0;
   // not "started" again until the chapter card's Begin is pressed — otherwise the
   // clock quietly ticks behind the intro/next-chapter sheet before the player sees it
   G.started=false;
   G.paused=false;G.eventCd=4;G.seen=[];G.debt=0;G.debtDays=0;G.freeFuel=0;G.cheapCane=0;
+  G.endlessScore=0;
+  if(!DEFS[G.tool]||DEFS[G.tool].unlock>G.chapter) G.tool='solar';
+  fx.length=0; hover=null;
+  if(typeof closeInfo==='function') closeInfo();
+  if($('toasts')) $('toasts').innerHTML='';
+  if($('pauseScreen')) $('pauseScreen').classList.remove('show');
+  if($('pauseBtn')){ $('pauseBtn').textContent='❚❚'; $('pauseBtn').setAttribute('aria-label','Pause'); }
   for(let i=0;i<ch.startVillages;i++) spawnVillage();
   for(let i=0;i<ch.startDiesels;i++) spawnDiesel();
   centerCam();
@@ -659,6 +905,14 @@ function newGame(){
 
 /* ---------- camera ---------- */
 const cam={x:0,y:0,s:1};
+function clampCam(){
+  const halfW=(MW+MH)*TW/4*cam.s, halfH=(MW+MH)*TH/4*cam.s;
+  const minX=W*.15-halfW*.65, maxX=W*.85+halfW*.65;
+  const midV=(MW+MH-2)*TH/4*cam.s;
+  const minY=H*.20-midV-halfH*.65, maxY=H*.80-midV+halfH*.65;
+  cam.x=clamp(cam.x, Math.min(minX,maxX), Math.max(minX,maxX));
+  cam.y=clamp(cam.y, Math.min(minY,maxY), Math.max(minY,maxY));
+}
 function centerCam(){
   // Frame the land, not the whole map diamond -- the ocean border is filler --
   // into the band left between the HUD and the dock.
@@ -727,30 +981,86 @@ function solarFactor(c){
   }
   return clamp(f,.5,1.4);
 }
-function windFactor(c){
+function windFactor(c,kind){
   let f=1;
-  if(c.coast) f+=.30;
-  if(c.t==='hill') f+=.20;
-  if(c.t==='mount') f+=.35;
+  if(kind==='offsh'){
+    if(c.t==='sea') f+=.15;
+  }else{
+    if(c.coast) f+=.30;
+    if(c.t==='hill') f+=.20;
+    if(c.t==='mount') f+=.35;
+  }
   for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
-    const n=at(c.x+dx,c.y+dy); if(n&&n.b&&n.b.k==='wind') f-=.16;
+    const n=at(c.x+dx,c.y+dy);
+    if(n&&n.b&&(n.b.k==='wind'||n.b.k==='offsh')) f-=.16;
   }
   return clamp(f,.35,1.7);
 }
+function bioFactor(c){
+  let f=c.t==='cane'?1.15:1;
+  let adj=0;
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+    const n=at(c.x+dx,c.y+dy);
+    if(n&&n.t==='cane') adj+=.04;
+  }
+  return clamp(f+Math.min(.12,adj),.8,1.3);
+}
+const DIRS8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+function gridBoostAt(x,y){
+  const vals=[];
+  for(const[dx,dy]of DIRS8){
+    const n=at(x+dx,y+dy);
+    if(n&&n.b&&n.b.k==='grid') vals.push(DEFS.grid.boost[(n.b.lvl||1)-1]||.25);
+  }
+  if(!vals.length) return 0;
+  vals.sort((a,b)=>b-a);
+  return Math.min(.55, vals[0]+(vals.length>1?.08:0));
+}
+function gridLinkedCount(x,y){
+  let cnt=0;
+  for(const[dx,dy]of DIRS8){
+    const n=at(x+dx,y+dy);
+    if(n&&n.b&&(n.b.k==='solar'||n.b.k==='wind'||n.b.k==='offsh'||n.b.k==='bio'||n.b.k==='batt')) cnt++;
+  }
+  return cnt;
+}
+function isStormShielded(x,y){
+  if(G.braced>0) return true;
+  for(const[dx,dy]of DIRS8){
+    const n=at(x+dx,y+dy);
+    if(n&&n.b&&n.b.k==='grid') return true;
+  }
+  return false;
+}
+function recalcEff(){
+  for(const b of G.builds){
+    const mc=at(b.x,b.y);
+    if(!mc) continue;
+    const gb=1+gridBoostAt(b.x,b.y);
+    if(b.k==='wind'||b.k==='offsh') b.eff=windFactor(mc,b.k)*gb;
+    else if(b.k==='solar') b.eff=solarFactor(mc)*gb;
+    else if(b.k==='bio') b.eff=bioFactor(mc)*gb;
+    else if(b.k==='batt') b.eff=gb;
+    else b.eff=1;
+  }
+}
 function build(c){
   if(c&&c.b){ openInfo(c); return; }        // tapping a building opens its panel
-  const t=G.tool, chk=canBuild(c,t);
+  closeInfo();
+  const tl=G.tool, chk=canBuild(c,tl);
   if(!chk.ok){ toast(chk.why||t('no.allowed'),'#E8503A'); beep(160,.06); return; }
-  const d=DEFS[t];
+  const d=DEFS[tl];
   G.peso-=d.cost;
-  const b={x:c.x,y:c.y,k:t,lvl:1,spin:rnd(0,6.3),out:0,age:0,grow:0,
-           eff:(t==='wind'||t==='offsh')?windFactor(c):t==='solar'?solarFactor(c):1};
+  const b={x:c.x,y:c.y,k:tl,lvl:1,spin:rnd(0,6.3),out:0,age:0,grow:0,eff:1};
   c.b=b; G.builds.push(b);
+  recalcEff();
   sfxPlace();
   ring(c, d.c); dust(c,7);
-  burst(c, (t==='wind'||t==='offsh')?'💨':t==='solar'?'☀️':t==='batt'?'🔋':t==='bio'?'🌾':'🌴',3);
-  if((t==='wind'||t==='offsh')&&b.eff>1.35) toast(t('ok.wind',Math.round((b.eff-1)*100)),'#7FD1C1');
-  if(t==='solar'&&b.eff>1.2) toast(t('ok.sun',Math.round((b.eff-1)*100)),'#FFC847');
+  burst(c, (tl==='wind'||tl==='offsh')?'💨':tl==='solar'?'☀️':tl==='batt'?'🔋':tl==='bio'?'🌾':tl==='grid'?'⚡':'🌴',3);
+  if((tl==='wind'||tl==='offsh')&&b.eff>1.25) toast(t('ok.wind',Math.round((b.eff-1)*100)),'#7FD1C1');
+  else if(tl==='solar'&&b.eff>1.2) toast(t('ok.sun',Math.round((b.eff-1)*100)),'#FFC847');
+  else if(tl==='bio'&&b.eff>1.12) toast(t('ok.cane',Math.round((b.eff-1)*100)),'#A8C93F');
+  else if(tl==='grid'){ const lk=gridLinkedCount(c.x,c.y); if(lk>0) toast(t('ok.grid',lk),'#FFB347'); }
   render();
 }
 function upgradeBuilding(c){
@@ -760,14 +1070,27 @@ function upgradeBuilding(c){
   const cost=upCost(b);
   if(G.peso<cost){ toast(t('no.pesos'),'#E8503A'); beep(160,.06); return; }
   G.peso-=cost; b.lvl=lv+1; b.grow=0;
+  recalcEff();
   sfxPlace(); ring(c,DEFS[b.k].c); dust(c,6);
   popup(c,t('up.lv')+' '+b.lvl,DEFS[b.k].c);
   openInfo(c);
 }
+function checkWin(greenVal){
+  if(G.mode!=='campaign'||G.won||!G.started) return false;
+  if((G.elapsedH||0)<18) return false;      // require at least one day-into-night cycle
+  const ch=CHAPTERS[G.chapter];
+  if(Math.round(G.happy)>=ch.targetHappy && Math.round(greenVal*100)>=Math.round(ch.targetGreen*100) && G.diesels.length<=ch.maxDiesels){
+    G.won=true;
+    chapterComplete();
+    return true;
+  }
+  return false;
+}
 function demolish(c){
   const b=c.b; if(!b) return;
   if(b.k==='village'){ toast(t('up.noCity'),'#E8503A'); return; }
-  if(b.k==='diesel'){
+  const wasDiesel=b.k==='diesel';
+  if(wasDiesel){
     G.diesels=G.diesels.filter(d=>d!==b);
     G.happy=clamp(G.happy+7,0,100);
     toast(t('up.diesel'),'#7FD1C1');
@@ -779,7 +1102,10 @@ function demolish(c){
     popup(c,'+'+back+'₱','#FFC847'); dust(c,9,'#a89a80');
     toast(t('up.sold'),'#FFC847');
   }
-  c.b=null; beep(300,.05); closeInfo(); render();
+  c.b=null; recalcEff();
+  G.capNow=battCap(); G.battery=clamp(G.battery,0,G.capNow);
+  beep(300,.05); closeInfo(); render();
+  if(wasDiesel) checkWin(G.ren);
 }
 
 /* ---------- simulation ---------- */
@@ -811,11 +1137,11 @@ function tickHour(dt){
     const m=lvlOf(b);
     if(b.k==='solar'){ b.out=DEFS.solar.peak*b.eff*sun*m; prod+=b.out; }
     else if(b.k==='wind'||b.k==='offsh'){
-      const w=G.storm>0?(G.braced>0?.45:0):clamp((G.wind-.08)*1.15,0,1);
+      const w=G.storm>0?(isStormShielded(b.x,b.y)?.55:0):clamp((G.wind-.08)*1.15,0,1);
       b.out=DEFS[b.k].peak*b.eff*w*m; prod+=b.out;
       b.spin+=(b.out/DEFS[b.k].peak)*dt*22;
     }
-    else if(b.k==='bio'){ b.out=DEFS.bio.peak*m*(G.cheapCane>0?1.35:1); prod+=b.out; bioOut+=b.out; }
+    else if(b.k==='bio'){ b.out=DEFS.bio.peak*(b.eff||1)*m*(G.cheapCane>0?1.35:1); prod+=b.out; bioOut+=b.out; }
     else b.out=0;
   }
   // demand
@@ -844,7 +1170,9 @@ function tickHour(dt){
   let short=diesel-dUsed;
   let left=dUsed;
   for(const d of G.diesels){ d.mw=Math.min(16,left); left-=d.mw; d.smoke+=d.mw*dt*.1; }
-  G.peso-=(G.freeFuel>0?0:dUsed*.15*dt);        // the tanker deal covers the fuel bill
+  const fuelCost=(G.freeFuel>0?0:dUsed*.15*dt); // the tanker deal covers the fuel bill
+  G.peso=Math.max(0,G.peso-fuelCost);
+  G.dayFuelPaid=(G.dayFuelPaid||0)+fuelCost;
   // biogas is green on the ledger but it still smokes
   G.pollution=clamp(G.pollution+dUsed*.05*dt + bioOut*.014*dt - G.pollution*.012*dt - treeCount()*.02*dt,0,100);
 
@@ -852,62 +1180,77 @@ function tickHour(dt){
   G.blackout=lerp(G.blackout, dem>0?clamp(short/dem,0,1):0, dt*.6);
   for(const v of G.villages) v.lit=lerp(v.lit, 1-G.blackout, dt*.8);
 
-  // green ratio (daily)
-  G.dayGreen.g+=greenUsed*dt; G.dayGreen.t+=(greenUsed+dUsed)*dt;
-  G.ren=G.dayGreen.t>0?G.dayGreen.g/G.dayGreen.t:0;
+  // green ratio (rolling 24-hour window so day + night are evaluated smoothly)
+  if(!G.hist) G.hist=Array.from({length:24},()=>({g:0,t:0}));
+  const hIdx=Math.floor(G.hour)%24;
+  if(hIdx!==G.lastHIdx){ G.hist[hIdx]={g:0,t:0}; G.lastHIdx=hIdx; }
+  const demTot=Math.max(dem,greenUsed+dUsed);
+  G.hist[hIdx].g+=greenUsed*dt; G.hist[hIdx].t+=demTot*dt;
+  G.dayGreen.g+=greenUsed*dt; G.dayGreen.t+=demTot*dt;
+  G.elapsedH=(G.elapsedH||0)+dt;
+  let sg=0, st=0;
+  for(let i=0;i<24;i++){ sg+=G.hist[i].g; st+=G.hist[i].t; }
+  G.ren=st>0?sg/st:0;
+  G.greenDay=G.ren;
 
   // happiness
-  const target=clamp(42 + 52*G.ren - .26*G.pollution - 50*G.blackout + Math.min(8,treeCount()*.7), 0, 100);
-  G.happy=lerp(G.happy,target,dt*.035);
+  const tp=treePower();
+  const target=clamp(42 + 52*G.ren - .26*G.pollution - 50*G.blackout + Math.min(9,tp*.75), 0, 100);
+  G.happy=lerp(G.happy,target,dt*.065);
 
   // income
   G.peso += pop*.16*(.4+G.happy/100)*dt;
+
+  // instant win check once the 24h grid targets are all satisfied
+  if(G.mode==='campaign'&&!G.won&&(G.elapsedH||0)>=18) checkWin(G.ren);
 
   // clock
   G.hour+=dt;
   if(G.hour>=24){ G.hour-=24; G.day++; endOfDay(); }
 }
-const treeCount=()=>G.builds.filter(b=>b.k==='tree').length;
+function treePower(){ let s=0; for(const b of G.builds) if(b.k==='tree') s+=lvlOf(b); return s; }
+const treeCount=treePower;
 
 function endOfDay(){
   G.greenDay=G.ren;
+  const ch=CHAPTERS[G.chapter]||CHAPTERS[CHAPTERS.length-1];
+  const maxPop=G.mode==='endless'?36:(ch.maxPop||26);
+  const maxVil=G.mode==='endless'?10:(ch.maxVillages||7);
   let pop=0; for(const v of G.villages) pop+=v.pop;
   if(G.happy>58){
-    for(const v of G.villages) if(Math.random()<.6) v.pop=Math.min(34,v.pop+ri(1,2));
+    for(const v of G.villages) if(Math.random()<.55) v.pop=Math.min(maxPop,v.pop+ri(1,2));
   }else if(G.happy<28){
     for(const v of G.villages) if(Math.random()<.4) v.pop=Math.max(4,v.pop-1);
   }
-  if(G.happy>66 && G.villages.length<10 && G.day%2===0){
+  if(G.happy>66 && G.villages.length<maxVil && G.day%2===0){
     const v=spawnVillage();
     if(v){ toast(t('w.town',v.name),'#9BD3E8'); }
   }
-  if(G.day%3===0 && G.diesels.length){
+  if(G.day%3===0 && G.diesels.length && G.freeFuel<=0 && (G.dayFuelPaid||0)>.5){
     toast(t('w.fuelBill'),'#E8503A');
   }
+  G.dayFuelPaid=0;
   if(G.villages.length){
     let big=G.villages[0];
     for(const v of G.villages) if(v.pop>big.pop) big=v;
     popup({x:big.x,y:big.y},'+'+fmtShort(Math.round(pop*.16*(.4+G.happy/100)*24))+'₱','#FFD778');
     sfxCoin();
   }
-  // victory / endless scoring
+  if(G.freeFuel>0){ G.freeFuel--; if(!G.freeFuel) toast(t('w.tankerEnd'),'#E8503A'); }
+  if(G.cheapCane>0) G.cheapCane--;
+  if(G.debtDays>0){
+    G.peso=Math.max(0,G.peso-G.debt); G.debtDays--;
+    if(!G.debtDays){ G.debt=0; toast(t('w.loanPaid'),'#7FD1C1'); }
+  }
+  // victory / endless scoring (checked BEFORE tryEvent so an event never overwrites the win sheet)
   if(G.mode==='campaign'){
-    const ch=CHAPTERS[G.chapter];
-    if(!G.won && G.happy>=ch.targetHappy && G.greenDay>=ch.targetGreen && G.diesels.length<=ch.maxDiesels){
-      G.won=true; chapterComplete();
-    }
+    if(checkWin(G.greenDay)){ G.dayGreen={g:0,t:0}; return; }
   }else if(G.mode==='endless'){
     if(G.happy>=90 && G.greenDay>=.95) G.endlessScore++; else G.endlessScore=0;
     if(G.endlessScore>G.endlessBest){
       G.endlessBest=G.endlessScore; saveProgress();
       toast(t('w.record',G.endlessBest),'#FFC847');
     }
-  }
-  if(G.freeFuel>0){ G.freeFuel--; if(!G.freeFuel) toast(t('w.tankerEnd'),'#E8503A'); }
-  if(G.cheapCane>0) G.cheapCane--;
-  if(G.debtDays>0){
-    G.peso-=G.debt; G.debtDays--;
-    if(!G.debtDays){ G.debt=0; toast(t('w.loanPaid'),'#7FD1C1'); }
   }
   tryEvent();
   G.dayGreen={g:0,t:0};
@@ -919,7 +1262,7 @@ function endOfDay(){
 const EVENTS=[
   {id:'tanker', weight:3, k:'e.tanker',
    when:g=>g.day>=4 && (g.blackout>.10 || g.diesels.length>0),
-   a:{apply:g=>{ g.peso+=650; g.freeFuel=30; g.happy=clamp(g.happy-4,0,100);
+   a:{tag:'+650 ₱', apply:g=>{ g.peso+=650; g.freeFuel=30; g.happy=clamp(g.happy-4,0,100);
        toast(t('e.tanker.ar'),'#E8503A'); }},
    b:{apply:g=>{ g.happy=clamp(g.happy-7,0,100);
        toast(t('e.tanker.br'),'#9BD3E8'); }}},
@@ -927,36 +1270,36 @@ const EVENTS=[
   {id:'harvest', weight:2, k:'e.harvest',
    when:g=>g.day>=6,
    a:{apply:g=>{ g.cheapCane=12; toast(t('e.harvest.ar'),'#A8C93F'); }},
-   b:{apply:g=>{ g.peso+=420;   toast(t('e.harvest.br'),'#FFC847'); }}},
+   b:{tag:'+420 ₱', apply:g=>{ g.peso+=420; toast(t('e.harvest.br'),'#FFC847'); }}},
 
   {id:'blackout', weight:2, k:'e.blackout',
    when:g=>g.villages.length>=3 && g.blackout>.06,
-   a:{apply:g=>{ g.peso+=180; g.happy=clamp(g.happy-6,0,100);
+   a:{tag:'+180 ₱', apply:g=>{ g.peso+=180; g.happy=clamp(g.happy-6,0,100);
        toast(t('e.blackout.ar'),'#E8503A'); }},
-   b:{apply:g=>{ g.happy=clamp(g.happy-2,0,100); g.peso-=120;
+   b:{cost:120, tag:'−120 ₱', apply:g=>{ g.happy=clamp(g.happy-2,0,100); g.peso=Math.max(0,g.peso-120);
        toast(t('e.blackout.br'),'#7FD1C1'); }}},
 
   {id:'loan', weight:2, k:'e.loan',
    when:g=>g.peso<420 && g.day>=5 && !g.debt,
-   a:{apply:g=>{ g.peso+=900; g.debt=110; g.debtDays=10;
+   a:{tag:'+900 ₱', apply:g=>{ g.peso+=900; g.debt=110; g.debtDays=10;
        toast(t('e.loan.ar'),'#FFC847'); }},
    b:{apply:g=>{ g.happy=clamp(g.happy+2,0,100);
        toast(t('e.loan.br'),'#7FD1C1'); }}},
 
   {id:'engineer', weight:2, k:'e.eng',
    when:g=>g.builds.some(b=>(b.lvl||1)>1),
-   a:{apply:g=>{ g.peso-=380; toast(t('e.eng.ar'),'#7FD1C1'); }},
+   a:{cost:380, tag:'−380 ₱', apply:g=>{ g.peso=Math.max(0,g.peso-380); toast(t('e.eng.ar'),'#7FD1C1'); }},
    b:{apply:g=>{ const up=g.builds.filter(b=>(b.lvl||1)>1);
-       if(up.length){ const b=pick(up); b.lvl--; toast(t('e.eng.br',b.lvl),'#E8503A'); } }}},
+       if(up.length){ const b=pick(up); b.lvl--; recalcEff(); toast(t('e.eng.br',b.lvl),'#E8503A'); } }}},
 
   {id:'forecast', weight:2, k:'e.fore',
    when:g=>g.day>=7,
-   a:{apply:g=>{ g.peso-=300; g.braced=6; toast(t('e.fore.ar'),'#7FD1C1'); }},
+   a:{cost:300, tag:'−300 ₱', apply:g=>{ g.peso=Math.max(0,g.peso-300); g.braced=6; toast(t('e.fore.ar'),'#7FD1C1'); }},
    b:{apply:g=>{ g.stormNext=Math.min(g.stormNext,rnd(10,26));
        toast(t('e.fore.br'),'#FFC847'); }}},
 ];
 function tryEvent(){
-  if(G.paused||G.mode!=='campaign'&&G.mode!=='endless') return;
+  if(G.paused||G.won||(G.mode!=='campaign'&&G.mode!=='endless')) return;
   if(--G.eventCd>0) return;
   const pool=EVENTS.filter(e=>!G.seen.includes(e.id)&&e.when(G));
   const use=pool.length?pool:EVENTS.filter(e=>e.when(G));
@@ -970,14 +1313,20 @@ function tryEvent(){
 }
 function showEvent(ev){
   G.paused=true;
+  closeInfo();
+  const lblA=t(ev.k+'.a')+(ev.a.tag?' · '+ev.a.tag:'');
+  const lblB=t(ev.k+'.bb')+(ev.b.tag?' · '+ev.b.tag:'');
+  const disA=ev.a.cost&&G.peso<ev.a.cost?' disabled':'';
+  const disB=ev.b.cost&&G.peso<ev.b.cost?' disabled':'';
   $('sheet').innerHTML=`
     <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
     <h1 style="font-size:22px">${t(ev.k+'.t')}</h1>
     <p>${t(ev.k+'.b')}</p>
-    <button class="go" id="evA">${t(ev.k+'.a')}</button>
-    <button class="go" id="evB" style="background:#2b4457;margin-top:8px">${t(ev.k+'.bb')}</button>`;
+    <button class="go" id="evA"${disA}>${lblA}</button>
+    <button class="go" id="evB" style="background:#2b4457;margin-top:8px"${disB}>${lblB}</button>`;
   $('modal').classList.remove('hide');
   const pickOne=side=>{
+    if(side.cost&&G.peso<side.cost){ toast(t('no.pesos'),'#E8503A'); beep(160,.06); return; }
     $('modal').classList.add('hide'); G.paused=false;
     side.apply(G); beep(430,.08,'sine'); hud();
   };
@@ -1585,9 +1934,31 @@ function drawOffshore(cx,cy,b){
   ctx.beginPath();ctx.moveTo(cx-5,cy+3);ctx.lineTo(cx-2.4,cy-7);ctx.moveTo(cx+5,cy+3);ctx.lineTo(cx+2.4,cy-7);ctx.stroke();
   drawWind(cx,cy-7,b);
 }
+function drawGrid(cx,cy,b){
+  shadowBlob(cx,cy,16,8);
+  // Subtle pulsing ground aura showing active grid field
+  const pulse=.22+.14*Math.sin(now/380+b.x+b.y);
+  ctx.globalAlpha=pulse;ctx.strokeStyle='#FFB347';ctx.lineWidth=1.5;
+  dia(cx,cy+1,19,9.5);ctx.stroke();ctx.globalAlpha=1;
+  // Isometric concrete pad & transformer cabinet
+  ctx.fillStyle='#2c4654';
+  ctx.beginPath();ctx.moveTo(cx-12,cy-1);ctx.lineTo(cx,cy+5);ctx.lineTo(cx+12,cy-1);
+  ctx.lineTo(cx+12,cy-13);ctx.lineTo(cx,cy-19);ctx.lineTo(cx-12,cy-13);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#203540';
+  ctx.beginPath();ctx.moveTo(cx-12,cy-1);ctx.lineTo(cx,cy+5);ctx.lineTo(cx,cy-7);ctx.lineTo(cx-12,cy-13);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#172730';
+  ctx.beginPath();ctx.moveTo(cx+12,cy-1);ctx.lineTo(cx,cy+5);ctx.lineTo(cx,cy-7);ctx.lineTo(cx+12,cy-13);ctx.closePath();ctx.fill();
+  // Copper busbars & twin ceramic insulators
+  ctx.strokeStyle='#FFB347';ctx.lineWidth=2.2;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(cx-5,cy-14);ctx.lineTo(cx-5,cy-23);ctx.moveTo(cx+5,cy-14);ctx.lineTo(cx+5,cy-23);ctx.stroke();
+  ctx.strokeStyle='#7FD1C1';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(cx-5,cy-22);ctx.lineTo(cx+5,cy-22);ctx.stroke();
+  ctx.fillStyle='#FFE08A';
+  ctx.beginPath();ctx.arc(cx-5,cy-23.5,2,0,7);ctx.arc(cx+5,cy-23.5,2,0,7);ctx.fill();
+}
 function drawBatt(cx,cy,b){
-  const cap=DEFS.batt.cap, per=G.builds.filter(x=>x.k==='batt').length;
-  const lvl=per?clamp(G.battery/(per*cap),0,1):0;
+  const cap=G.capNow||0;
+  const lvl=cap>0?clamp(G.battery/cap,0,1):0;
   shadowBlob(cx,cy,15,7.5);
   ctx.fillStyle='#33424e';
   ctx.beginPath();ctx.moveTo(cx-14,cy-1);ctx.lineTo(cx,cy+6);ctx.lineTo(cx+14,cy-1);ctx.lineTo(cx+14,cy-12);ctx.lineTo(cx,cy-19);ctx.lineTo(cx-14,cy-12);ctx.closePath();ctx.fill();
@@ -1745,6 +2116,7 @@ function render(){
       else if(b.k==='batt') drawBatt(cxp,cyp,b);
       else if(b.k==='bio') drawBio(cxp,cyp,b);
       else if(b.k==='offsh') drawOffshore(cxp,cyp,b);
+      else if(b.k==='grid') drawGrid(cxp,cyp,b);
       else if(b.k==='tree') drawPalm(cxp,cyp+2,1.1,c.x+c.y);
     }
     ctx.restore();
@@ -1799,16 +2171,29 @@ function hud(){
   $('sDay').innerHTML=G.day+'<small> '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+'</small>';
   setBar('bHap','tHap',G.happy,t('hud.happy')+' '+Math.round(G.happy)+'%');
   setBar('bRen','tRen',G.ren*100,t('hud.green')+' '+Math.round(G.ren*100)+'%');
+  const ch=CHAPTERS[G.chapter]||CHAPTERS[0];
+  const hTgt=G.mode==='endless'?90:ch.targetHappy;
+  const gTgt=G.mode==='endless'?.95:ch.targetGreen;
+  $('tHap').classList.toggle('ok', Math.round(G.happy)>=hTgt||G.happy>=hTgt);
+  $('tRen').classList.toggle('ok', Math.round(G.ren*100)>=Math.round(gTgt*100)||G.ren>=gTgt);
   const cap=G.capNow||0;
   setBar('bBat','tBat',cap?G.battery/cap*100:0,t('hud.batt')+' '+(cap?Math.round(G.battery/cap*100):0)+'%');
   $('sDem').parentElement.style.setProperty('--v', G.dem>G.prod?'var(--coral)':'var(--mint)');
+  const sb=$('spdBtn');
+  if(sb){
+    const fast=G.speed===2;
+    const stxt=fast?'2×':'1×';
+    if(sb.textContent!==stxt) sb.textContent=stxt;
+    sb.classList.toggle('fast',fast);
+  }
   // card locks
   for(const k in DEFS){
     const el=document.querySelector('.card[data-k="'+k+'"]');
     if(!el)continue;
     el.classList.toggle('no', DEFS[k].cost>0 && G.peso<DEFS[k].cost);
   }
-  if(!DEFS[G.tool]) G.tool='solar';
+  if(!DEFS[G.tool]||DEFS[G.tool].unlock>G.chapter){ G.tool='solar'; buildDock(); }
+  refreshInfo();
 }
 function buildDock(){
   const d=$('dock'); d.innerHTML='';
@@ -1819,6 +2204,7 @@ function buildDock(){
     tree:'<svg viewBox="0 0 24 24"><path d="M12 21c0-6 .6-9 1.4-11" stroke="#7a5230" stroke-width="2" fill="none" stroke-linecap="round"/><g stroke="#2E7D32" stroke-width="2" fill="none" stroke-linecap="round"><path d="M13.4 10C11 8 8 8.4 6 10.6"/><path d="M13.4 10C15.6 7.6 19 8 21 10.4"/><path d="M13.4 10C12.4 7 13 4.4 14.6 3"/><path d="M13.4 10c2.6.6 4 2.6 4.4 5"/></g></svg>',
     bio:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="7" ry="5.5" fill="#5a7a24" stroke="#A8C93F" stroke-width="1.2"/><path d="M12 11c0-4 2-6 4-7-.4 3-1.6 5-4 7z" fill="#A8C93F"/><path d="M12 11c0-3.4-1.7-5.2-3.6-6.2.4 2.6 1.4 4.5 3.6 6.2z" fill="#8fae2f"/><circle cx="9.5" cy="16" r="1" fill="#0e1b23"/></svg>',
     offsh:'<svg viewBox="0 0 24 24"><path d="M2 19c2 0 2 1.4 4 1.4S8 19 10 19s2 1.4 4 1.4S16 19 18 19s2 1.4 4 1.4" stroke="#4FD1E8" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M11.3 18h1.4l-.4-9h-.6z" fill="#e9eef2"/><g stroke="#fbfdff" stroke-width="1.5" fill="none" stroke-linecap="round"><path d="M12 9V3.4"/><path d="M12 9l5 3"/><path d="M12 9l-5 3"/></g><circle cx="12" cy="9" r="1.3" fill="#E8503A"/></svg>',
+    grid:'<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2" fill="#203540" stroke="#FFB347" stroke-width="1.3"/><path d="M8.5 10V5M15.5 10V5" stroke="#FFB347" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 6.5h7" stroke="#7FD1C1" stroke-width="1.4"/><circle cx="8.5" cy="4.8" r="1.4" fill="#FFE08A"/><circle cx="15.5" cy="4.8" r="1.4" fill="#FFE08A"/><path d="M12.5 12l-2 3.2h1.8l-.6 2.8 2.6-3.6h-1.8z" fill="#FFC847"/></svg>',
   };
   for(const k in DEFS){
     const D=DEFS[k];
@@ -1845,29 +2231,62 @@ function toast(text,c='#FFC847',bg='#101E27ee'){
 /* ---------- building panel ---------- */
 let infoCell=null;
 function closeInfo(){ infoCell=null; $('info').classList.add('hide'); }
-function openInfo(c){
-  const b=c&&c.b; if(!b){ closeInfo(); return; }
-  infoCell=c;
+function infoContent(b){
   const row=(k,v)=>'<div><i>'+k+'</i><b>'+v+'</b></div>';
-  let title='', body='', acts='';
+  let title='', body='';
   if(b.k==='village'){
     title=b.name;
     body=row(t('p.people'),fmt(b.pop))+row(t('p.power'),Math.round(b.lit*100)+'%');
-    acts='<button class="up" id="iok">'+t('p.close')+'</button>';
   }else if(b.k==='diesel'){
     title=t('p.diesel');
-    body=row(t('p.output'),b.mw.toFixed(0)+' MW')+row(t('p.fuel'),'−'+(b.mw*.15).toFixed(1)+' ₱/h')
-        +row(t('p.smoke'),t('p.high'));
-    acts='<button class="kill" id="idem">'+t('p.shut')+'</button>';
+    const fVal=(G.freeFuel>0||b.mw<=.05)?'0.0':(b.mw*.15).toFixed(1);
+    body=row(t('p.output'),b.mw.toFixed(0)+' MW')
+        +row(t('p.fuel'),(fVal==='0.0'?'':'−')+fVal+' ₱/h')
+        +row(t('p.smoke'),b.mw>.3?t('p.high'):t('p.idle'));
   }else{
     const D=DEFS[b.k], lv=b.lvl||1;
     title=dNm(b.k)+'  ·  '+t('up.lv')+' '+lv;
     body=row(t('p.level'),lv+' / '+MAXLVL);
-    if(D.peak) body+=row(t('p.now'),b.out.toFixed(1)+' MW')+row(t('p.peak'),(D.peak*lvlOf(b)).toFixed(1)+' MW');
-    if(D.cap)  body+=row(t('p.storage'),Math.round(D.cap*lvlOf(b))+' MWh');
-    if(b.eff&&b.eff!==1) body+=row(t('p.site'),(b.eff>1?'+':'')+Math.round((b.eff-1)*100)+'%');
-    const full=lv>=MAXLVL, cost=upCost(b);
-    acts='<button class="up" id="iup"'+(full?' disabled':'')+'>'+
+    if(b.k==='grid'){
+      const bst=Math.round((D.boost[lv-1]||.25)*100);
+      body+=row(t('p.boost'),'+'+bst+'%')+row(t('p.linked'),String(gridLinkedCount(b.x,b.y)));
+    }else if(b.k==='tree'){
+      body+=row(t('p.boost'),'+'+Math.round(lvlOf(b)*100)+'%');
+    }else{
+      if(D.peak) body+=row(t('p.now'),b.out.toFixed(1)+' MW')+row(t('p.peak'),(D.peak*lvlOf(b)).toFixed(1)+' MW');
+      if(D.cap)  body+=row(t('p.storage'),Math.round(D.cap*lvlOf(b)*(b.eff||1))+' MWh');
+      if(b.eff&&Math.abs(b.eff-1)>.005) body+=row(t('p.site'),(b.eff>1?'+':'')+Math.round((b.eff-1)*100)+'%');
+    }
+  }
+  return {title,body};
+}
+function refreshInfo(){
+  if(!infoCell) return;
+  const b=infoCell.b;
+  if(!b){ closeInfo(); return; }
+  const {title,body}=infoContent(b);
+  if($('ititle').textContent!==title) $('ititle').textContent=title;
+  if($('ibody').innerHTML!==body) $('ibody').innerHTML=body;
+  const up=$('iup');
+  if(up&&DEFS[b.k]){
+    const lv=b.lvl||1, full=lv>=MAXLVL, cost=upCost(b);
+    const lbl=full?t('p.full'):t('p.upgrade',fmt(cost));
+    if(up.textContent!==lbl) up.textContent=lbl;
+    up.disabled=full||G.peso<cost;
+  }
+}
+function openInfo(c){
+  const b=c&&c.b; if(!b){ closeInfo(); return; }
+  infoCell=c;
+  const {title,body}=infoContent(b);
+  let acts='';
+  if(b.k==='village'){
+    acts='<button class="up" id="iok">'+t('p.close')+'</button>';
+  }else if(b.k==='diesel'){
+    acts='<button class="kill" id="idem">'+t('p.shut')+'</button>';
+  }else{
+    const lv=b.lvl||1, full=lv>=MAXLVL, cost=upCost(b);
+    acts='<button class="up" id="iup"'+(full||G.peso<cost?' disabled':'')+'>'+
          (full?t('p.full'):t('p.upgrade',fmt(cost)))+'</button>'+
          '<button class="kill" id="idem">'+t('p.demolish')+'</button>';
   }
@@ -1883,35 +2302,53 @@ function openInfo(c){
 }
 
 /* ---------- input ---------- */
-let drag=null, moved=0, pinch=null;
+let drag=null, moved=0, pinch=null, multiGesture=false;
+const activePts=new Set();
 cv.addEventListener('pointerdown',e=>{
-  if(pinch) return;
-  drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y}; moved=0;
+  activePts.add(e.pointerId);
+  if(activePts.size>1){ multiGesture=true; drag=null; hover=null; return; }
+  if(pinch||multiGesture) return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y}; moved=0;
   try{ cv.setPointerCapture(e.pointerId); }catch(err){}   // some WebViews reject capture on rapid re-taps
 });
 cv.addEventListener('pointermove',e=>{
-  hover=pickTile(e.clientX,e.clientY);
-  if(drag){
+  if(e.pointerType==='mouse'&&!drag&&!pinch) hover=pickTile(e.clientX,e.clientY);
+  if(drag&&e.pointerId===drag.id&&!pinch&&!multiGesture){
     const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
     moved=Math.max(moved,Math.hypot(dx,dy));
-    if(moved>7){ cam.x=drag.cx+dx; cam.y=drag.cy+dy; hover=null; }
+    if(moved>7){ cam.x=drag.cx+dx; cam.y=drag.cy+dy; clampCam(); hover=null; }
   }
 });
 cv.addEventListener('pointerup',e=>{
-  if(drag&&moved<8){
+  activePts.delete(e.pointerId);
+  if(e.pointerType!=='mouse') hover=null;
+  if(drag&&e.pointerId===drag.id&&!pinch&&!multiGesture&&moved<8){
     const c=pickTile(e.clientX,e.clientY);
     if(c) build(c);
   }
-  drag=null;
+  if(drag&&e.pointerId===drag.id) drag=null;
+  if(activePts.size===0) multiGesture=false;
 });
-cv.addEventListener('pointercancel',()=>drag=null);
+cv.addEventListener('pointercancel',e=>{
+  activePts.delete(e.pointerId);
+  hover=null;
+  if(drag&&e.pointerId===drag.id) drag=null;
+  if(activePts.size===0) multiGesture=false;
+});
+cv.addEventListener('pointerleave',()=>{ hover=null; });
 cv.addEventListener('wheel',e=>{ e.preventDefault(); zoom(e.deltaY<0?1.12:1/1.12, e.clientX, e.clientY); },{passive:false});
-cv.addEventListener('touchstart',e=>{ if(e.touches.length===2){ drag=null; pinch=dist(e.touches); } },{passive:false});
+cv.addEventListener('touchstart',e=>{
+  if(e.touches.length>=2){ multiGesture=true; drag=null; hover=null; pinch=dist(e.touches); }
+},{passive:false});
 cv.addEventListener('touchmove',e=>{
-  if(e.touches.length===2&&pinch){ e.preventDefault();
+  if(e.touches.length>=2&&pinch){ e.preventDefault();
     const d=dist(e.touches); zoom(d/pinch,(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2); pinch=d; }
 },{passive:false});
-cv.addEventListener('touchend',e=>{ if(e.touches.length<2) pinch=null; });
+cv.addEventListener('touchend',e=>{
+  if(e.touches.length<2) pinch=null;
+  if(e.touches.length===0){ activePts.clear(); multiGesture=false; }
+});
+cv.addEventListener('touchcancel',()=>{ pinch=null; activePts.clear(); multiGesture=false; hover=null; });
 const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 function zoom(f,px=W/2,py=H/2){
   cam.ts=clamp((cam.ts||cam.s)*f,.30,2.2); cam.zx=px; cam.zy=py;
@@ -1922,40 +2359,56 @@ function zoomTick(dt){
   if(Math.abs(cam.ts-cam.s)<1e-4){ cam.s=cam.ts; return; }
   const ns=lerp(cam.s,cam.ts,Math.min(1,dt*13)), k=ns/cam.s;
   cam.x=cam.zx-(cam.zx-cam.x)*k; cam.y=cam.zy-(cam.zy-cam.y)*k; cam.s=ns;
+  clampCam();
 }
 $('zin').onclick=()=>zoom(1.2);
 $('zout').onclick=()=>zoom(1/1.2);
 $('mute').onclick=()=>setMuted(SND.on);
+$('spdBtn').onclick=()=>{
+  audioInit();
+  G.speed=G.speed===2?1:2;
+  beep(G.speed===2?560:400,.05,'sine');
+  hud();
+};
+$('cfg').onclick=()=>{ audioInit(); settingsMenu(null); };
 $('help').onclick=()=>howTo(null);
 /* Manual pause, independent of the pausing events/help already do implicitly.
    The overlay covers the canvas, so it also blocks building placement for free
    — no need to touch build()/pickTile to freeze play. */
 function setPaused(p){
+  if(p) closeInfo();
   G.paused=p;
   $('pauseBtn').textContent=p?'▶':'❚❚';
   $('pauseBtn').setAttribute('aria-label',p?'Resume':'Pause');
   $('pauseScreen').classList.toggle('show',p);
 }
-$('pauseBtn').onclick=()=>{ if(!G.started) return; audioInit(); beep(420,.05,'sine'); setPaused(!G.paused); };
+$('pauseBtn').onclick=()=>{
+  if(!G.started||!$('modal').classList.contains('hide')) return;
+  audioInit(); beep(420,.05,'sine'); setPaused(!G.paused);
+};
 $('pauseScreen').onclick=()=>setPaused(false);
 // the card sits inside the backdrop, so its own taps must not count as "resume"
 $('pauseScreen').querySelector('.pcard').onclick=e=>e.stopPropagation();
 $('pResume').onclick=()=>setPaused(false);
+$('pSet').onclick=()=>{
+  $('pauseScreen').classList.remove('show');
+  settingsMenu(()=>{ $('modal').classList.add('hide'); setPaused(true); });
+};
 $('pMenu').onclick=()=>{
   // abandon the run: stop the clock and hand the sheet back to the menu
   setPaused(false); G.started=false; closeInfo(); mainMenu();
 };
 addEventListener('keydown',e=>{
-  if(e.key===' '&&G.started){ e.preventDefault(); setPaused(!G.paused); return; }
-  const m={'1':'solar','2':'wind','3':'batt','4':'tree','5':'bio','6':'offsh'};
-  if(m[e.key]){G.tool=m[e.key];buildDock();}
+  if(e.key===' '&&G.started&&$('modal').classList.contains('hide')){ e.preventDefault(); setPaused(!G.paused); return; }
+  const m={'1':'solar','2':'wind','3':'batt','4':'tree','5':'bio','6':'offsh','7':'grid'};
+  if(m[e.key]&&DEFS[m[e.key]].unlock<=G.chapter){G.tool=m[e.key];buildDock();}
   const sp=28;
-  if(e.key==='ArrowLeft')cam.x+=sp; if(e.key==='ArrowRight')cam.x-=sp;
-  if(e.key==='ArrowUp')cam.y+=sp; if(e.key==='ArrowDown')cam.y-=sp;
+  if(e.key==='ArrowLeft'){cam.x+=sp;clampCam();} if(e.key==='ArrowRight'){cam.x-=sp;clampCam();}
+  if(e.key==='ArrowUp'){cam.y+=sp;clampCam();} if(e.key==='ArrowDown'){cam.y-=sp;clampCam();}
 });
 
 /* ---------- screens ---------- */
-function sheetOpen(html){ $('sheet').innerHTML=html; $('modal').classList.remove('hide'); }
+function sheetOpen(html){ closeInfo(); $('sheet').innerHTML=html; $('modal').classList.remove('hide'); }
 const FLAG='<div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>';
 
 function mainMenu(){
@@ -1967,6 +2420,7 @@ function mainMenu(){
       <button class="go" id="mPlay">${G.campaignDone?t('m.endless'):started?t('m.continue'):t('m.start')}</button>
       <button class="go alt" id="mCh">${t('m.chapters')}</button>
       <button class="go alt" id="mHow">${t('m.how')}</button>
+      <button class="go alt" id="mSet">${t('m.settings')}</button>
     </div>`);
   $('mPlay').onclick=()=>{
     audioInit();
@@ -1976,6 +2430,49 @@ function mainMenu(){
   };
   $('mCh').onclick=()=>{ audioInit(); chapterSelect(); };
   $('mHow').onclick=()=>{ audioInit(); howTo(mainMenu); };
+  $('mSet').onclick=()=>{ audioInit(); settingsMenu(mainMenu); };
+}
+
+function settingsMenu(back){
+  const wasPaused=G.paused;
+  G.paused=true;
+  const langs=[['en','EN','English'],['tr','TR','Türkçe'],['de','DE','Deutsch']];
+  let lbtns='';
+  for(const [code,short,full] of langs){
+    lbtns+=`<button class="${LANG===code?'on':''}" data-lang="${code}"><b>${short}</b><span>${full}</span></button>`;
+  }
+  sheetOpen(FLAG+`
+    <h1 style="font-size:24px">${t('s.title')}</h1>
+    <div class="sgroup">
+      <span class="slabel">${t('s.lang')}</span>
+      <div class="langs">${lbtns}</div>
+    </div>
+    <div class="sgroup">
+      <span class="slabel">${t('s.music')}</span>
+      <button class="stoggle ${SND.on?'on':''}" id="sMus">
+        <span>🎵 ${t('s.music')}</span>
+        <em>${SND.on?t('s.on'):t('s.off')}</em>
+      </button>
+    </div>
+    <button class="go alt" id="sBack">${t('m.back')}</button>`);
+  for(const btn of $('sheet').querySelectorAll('.langs button')){
+    btn.onclick=()=>{
+      beep(440,.05,'sine');
+      setLang(btn.dataset.lang);
+      G.paused=wasPaused;
+      settingsMenu(back);
+    };
+  }
+  $('sMus').onclick=()=>{
+    setMuted(SND.on);
+    beep(420,.04,'sine');
+    G.paused=wasPaused;
+    settingsMenu(back);
+  };
+  $('sBack').onclick=()=>{
+    G.paused=wasPaused;
+    if(back) back(); else $('modal').classList.add('hide');
+  };
 }
 
 function chapterSelect(){
@@ -2040,15 +2537,25 @@ function howTo(back){
       <li>${t('h.5')}</li>
       <li>${t('h.6')}</li>
       <li>${t('h.7')}</li>
+      <li>${t('h.8')}</li>
     </ul>
     <button class="go" id="hBack">${t('h.ok')}</button>`);
   $('hBack').onclick=()=>{ G.paused=wasPaused; if(back) back(); else $('modal').classList.add('hide'); };
 }
 
 function chapterComplete(){
+  G.paused=true;
+  closeInfo();
   let pop=0;for(const v of G.villages)pop+=v.pop;
   const ch=CHAPTERS[G.chapter];
   const isLast=G.chapter>=CHAPTERS.length-1;
+  if(isLast){
+    G.campaignDone=true;
+  }else{
+    G.chapterUnlocked=Math.max(G.chapterUnlocked,G.chapter+1);
+  }
+  saveProgress();
+  const shownGreen=Math.round(Math.max(G.greenDay,G.ren)*100);
   $('sheet').innerHTML=`
     <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
     <h1>${t('r.win')}</h1>
@@ -2056,7 +2563,7 @@ function chapterComplete(){
     <ul>
       <li>${t('r.day')}: <b>${G.day}</b></li>
       <li>${t('r.pop')}: <b>${fmt(pop)}</b> · ${t('r.settle',G.villages.length)}</li>
-      <li>${t('r.happy')}: <b>${Math.round(G.happy)}%</b> · ${t('r.green')}: <b>${Math.round(G.greenDay*100)}%</b></li>
+      <li>${t('r.happy')}: <b>${Math.round(G.happy)}%</b> · ${t('r.green')}: <b>${shownGreen}%</b></li>
       <li>${t('r.treasury')}: <b>${fmt(G.peso)} ₱</b></li>
     </ul>
     <button class="go" id="btnGo">${isLast?t('r.results'):t('r.next')}</button>`;
@@ -2065,7 +2572,9 @@ function chapterComplete(){
     $('modal').classList.add('hide');
     if(isLast){ campaignComplete(); }
     else{
-      G.chapter++; G.chapterUnlocked=Math.max(G.chapterUnlocked,G.chapter); saveProgress();
+      G.chapter=Math.min(CHAPTERS.length-1,G.chapter+1);
+      G.chapterUnlocked=Math.max(G.chapterUnlocked,G.chapter);
+      saveProgress();
       newGame(); buildDock(); centerCam(); chapterCard();
     }
   };
@@ -2073,6 +2582,10 @@ function chapterComplete(){
   [660,880,990,1320].forEach((f,i)=>setTimeout(()=>beep(f,.18,'sine'),i*140));
 }
 function campaignComplete(){
+  G.paused=true;
+  closeInfo();
+  G.campaignDone=true;
+  saveProgress();
   $('sheet').innerHTML=`
     <div class="flag"><i style="background:#0B4F8F"></i><i style="background:#F2E3C2"></i><i style="background:#E8503A"></i></div>
     <h1>${t('r.done')}</h1>
@@ -2093,7 +2606,13 @@ let audioT=0;
 function loop(t){
   now=t; const dt=Math.min(.05,(t-last)/1000); last=t; DT=dt;
   zoomTick(dt);
-  if(G.started&&!G.paused&&!document.hidden) tickHour(dt*1.2); // 1 game day ~ 20 sec
+  if(G.started&&!G.paused&&!document.hidden){
+    const steps=G.speed===2?2:1;
+    for(let s=0;s<steps;s++){
+      tickHour(dt*1.2);                        // 1x: ~20s/day, 2x: ~10s/day
+      if(G.paused||G.won) break;
+    }
+  }
   audioT-=dt;
   if(audioT<=0&&G.started&&!document.hidden){ audioT=.12; audioTick(); }
   render(); hud();
@@ -2112,9 +2631,10 @@ addEventListener('resize',()=>{
   const a=(W/2-cam.x)/cam.s, b=(H/2-cam.y)/cam.s;
   resize();
   cam.x=W/2-a*cam.s; cam.y=H/2-b*cam.s;
+  clampCam();
 });
 // static markup carries English; swap it for the active language once at boot
-document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=t(el.dataset.t);});
+applyStaticTranslations();
 resize(); loadProgress(); newGame(); buildDock(); centerCam();
 try{ if(localStorage.getItem('soldecuba.muted')==='1'){ SND.on=false; $('mute').textContent='🔇'; } }catch(e){}
 mainMenu();
