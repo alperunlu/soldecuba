@@ -44,7 +44,8 @@
           "image": "./assets/splash.png",
           "imageWidth": 220
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

@@ -94,7 +94,7 @@ const ANDROID_SAFE_TOP = Platform.OS === 'android' ? Math.ceil(RNStatusBar.curre
 const INJECT_ENV = `window.__LANG__=${JSON.stringify(LANG)};window.__SAFE_TOP__=${ANDROID_SAFE_TOP};true;`;
 
 export default function App() {
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<WebView<{}>>(null);
   const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -136,7 +136,7 @@ export default function App() {
           </Pressable>
         </View>
       ) : (
-        <WebView
+        <WebView<{}>
           key={reloadKey}
           ref={webViewRef}
           source={{ html: gameHtml, baseUrl: 'https://soldecuba.app/' }}
