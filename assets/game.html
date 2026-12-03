@@ -63,7 +63,7 @@ canvas{display:block;position:fixed;inset:0;}
 
 /* ---------- bottom ---------- */
 #bottom{margin-top:auto;padding:0 8px 8px;pointer-events:auto;}
-#tip{font-size:10.5px;opacity:.75;text-align:center;margin-bottom:6px;min-height:13px;font-weight:600;}
+#tip{font-size:10.5px;line-height:1.25;opacity:.75;text-align:center;margin-bottom:6px;padding:0 10px;min-height:13px;font-weight:600;}
 #dockwrap{position:relative}
 #dockwrap:after{content:'';position:absolute;right:0;top:0;bottom:0;width:26px;pointer-events:none;
   background:linear-gradient(90deg,#101E2700,#101E27cc);border-radius:0 10px 10px 0}
@@ -83,12 +83,12 @@ canvas{display:block;position:fixed;inset:0;}
 .card.on .ct{color:#fff}
 .card .sub{font-size:7.5px;opacity:.6;font-weight:600}
 
-#zoom{position:fixed;right:8px;bottom:calc(112px + env(safe-area-inset-bottom));display:flex;
-  flex-direction:column;gap:4px;pointer-events:auto;}
+#zoom{position:fixed;right:8px;bottom:calc(144px + env(safe-area-inset-bottom));display:flex;
+  flex-direction:column;gap:3px;pointer-events:auto;}
 /* Flex-centre rather than relying on text centring: an emoji glyph carries its
    own side bearing and sat visibly right of centre in these small square
    buttons. padding:0 matters too — the UA default is not symmetric. */
-#zoom button{width:32px;height:32px;border-radius:9px;border:2px solid var(--line);
+#zoom button{width:30px;height:30px;border-radius:9px;border:2px solid var(--line);
   background:#101E27cc;color:var(--sand);font-size:15px;font-family:var(--font);font-weight:900;
   display:flex;align-items:center;justify-content:center;padding:0;line-height:1;
   backdrop-filter:blur(4px);cursor:pointer;}
@@ -367,7 +367,7 @@ en:{
   'm.goal':'Goal:','m.chOf':'Chapter {0} of {1}','m.noTarget':'No target — beat your record',
   'm.endlessTitle':'ENDLESS<br><em>MODE</em>',
   'm.endlessBody':'Every chapter is lit. Keep the island shining as long as you can. Best so far: <b>{0} days</b>.',
-  'm.survive':'Survive.','m.target':'Happiness {0}% · Green {1}% · Diesel ≤ {2}',
+  'm.survive':'Survive.','m.target':'Happiness {0}% · Green {1}%',
   'm.rowTarget':'Happiness {0}% · Green {1}%',
   'm.begin':'Begin','m.keep':'Keep Shining',
   's.title':'SETTINGS','s.lang':'Language','s.music':'Music','s.on':'On','s.off':'Off',
@@ -467,7 +467,7 @@ tr:{
   'm.goal':'Hedef:','m.chOf':'Bölüm {0} / {1}','m.noTarget':'Hedef yok — rekorunu kır',
   'm.endlessTitle':'SONSUZ<br><em>MOD</em>',
   'm.endlessBody':'Bütün bölümler aydınlandı. Adayı elinden geldiğince uzun süre ışıl ışıl tut. Şimdiye kadarki en iyisi: <b>{0} gün</b>.',
-  'm.survive':'Ayakta kal.','m.target':'Mutluluk %{0} · Yeşil %{1} · Mazot ≤ {2}',
+  'm.survive':'Ayakta kal.','m.target':'Mutluluk %{0} · Yeşil %{1}',
   'm.rowTarget':'Mutluluk %{0} · Yeşil %{1}',
   'm.begin':'Başla','m.keep':'Işıldamaya devam',
   's.title':'AYARLAR','s.lang':'Dil','s.music':'Müzik','s.on':'Açık','s.off':'Kapalı',
@@ -567,7 +567,7 @@ de:{
   'm.goal':'Ziel:','m.chOf':'Kapitel {0} von {1}','m.noTarget':'Kein Ziel — knacke deinen Rekord',
   'm.endlessTitle':'ENDLOS-<br><em>MODUS</em>',
   'm.endlessBody':'Jedes Kapitel leuchtet. Halte die Insel so lange wie möglich am Strahlen. Bester Lauf: <b>{0} Tage</b>.',
-  'm.survive':'Durchhalten.','m.target':'Zufrieden {0} % · Grün {1} % · Diesel ≤ {2}',
+  'm.survive':'Durchhalten.','m.target':'Zufrieden {0} % · Grün {1} %',
   'm.rowTarget':'Zufrieden {0} % · Grün {1} %',
   'm.begin':'Starten','m.keep':'Weiterleuchten',
   's.title':'EINSTELLUNGEN','s.lang':'Sprache','s.music':'Musik','s.on':'Ein','s.off':'Aus',
@@ -1079,7 +1079,7 @@ function checkWin(greenVal){
   if(G.mode!=='campaign'||G.won||!G.started) return false;
   if((G.elapsedH||0)<18) return false;      // require at least one day-into-night cycle
   const ch=CHAPTERS[G.chapter];
-  if(Math.round(G.happy)>=ch.targetHappy && Math.round(greenVal*100)>=Math.round(ch.targetGreen*100) && G.diesels.length<=ch.maxDiesels){
+  if(Math.round(G.happy)>=ch.targetHappy && Math.round(greenVal*100)>=Math.round(ch.targetGreen*100)){
     G.won=true;
     chapterComplete();
     return true;
@@ -2142,7 +2142,8 @@ function render(){
   drawWindGauge();
 }
 function drawWindGauge(){
-  const x=46, y=H-(H>640?176:158);
+  const btm=$('bottom')?.getBoundingClientRect().top||(H-150);
+  const x=40, y=Math.round(btm-30);
   ctx.save();
   ctx.globalAlpha=.85;
   ctx.fillStyle='#101E27cc';ctx.beginPath();ctx.arc(x,y,22,0,7);ctx.fill();
@@ -2510,7 +2511,7 @@ function chapterCard(){
     <h1 style="font-size:26px">${endless?t('m.endlessTitle'):ch.name.toUpperCase()}</h1>
     <p style="opacity:.65;margin-top:-2px">${endless?t('m.noTarget'):t('m.chOf',G.chapter+1,CHAPTERS.length)}</p>
     <p>${endless?t('m.endlessBody',G.endlessBest):chFlavor(G.chapter)}</p>
-    <p style="color:var(--mint)"><b>${t('m.goal')}</b> ${endless?t('m.survive'):t('m.target',ch.targetHappy,Math.round(ch.targetGreen*100),ch.maxDiesels)}</p>
+    <p style="color:var(--mint)"><b>${t('m.goal')}</b> ${endless?t('m.survive'):t('m.target',ch.targetHappy,Math.round(ch.targetGreen*100))}</p>
     <div class="menu">
       <button class="go" id="btnGo">${endless?t('m.keep'):t('m.begin')}</button>
       <button class="go alt" id="btnHow">${t('m.how')}</button>
