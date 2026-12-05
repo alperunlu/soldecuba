@@ -370,7 +370,7 @@ en:{
   'm.survive':'Survive.','m.target':'Happiness {0}% · Green {1}%',
   'm.rowTarget':'Happiness {0}% · Green {1}%',
   'm.begin':'Begin','m.keep':'Keep Shining',
-  's.title':'SETTINGS','s.lang':'Language','s.music':'Music','s.on':'On','s.off':'Off',
+  's.title':'SETTINGS','s.lang':'Language','s.audio':'Audio','s.music':'Music','s.sfx':'Sound Effects','s.on':'On','s.off':'Off',
   'h.title':'HOW TO<br><em>PLAY</em>',
   'h.intro':'The island runs on dirty diesel. You are the new energy minister: harness <b>sun and wind</b>, light up the people and make them happy.',
   'h.1':'Place <b>panels</b> on sand and hills — no shade, plenty of sun.',
@@ -470,7 +470,7 @@ tr:{
   'm.survive':'Ayakta kal.','m.target':'Mutluluk %{0} · Yeşil %{1}',
   'm.rowTarget':'Mutluluk %{0} · Yeşil %{1}',
   'm.begin':'Başla','m.keep':'Işıldamaya devam',
-  's.title':'AYARLAR','s.lang':'Dil','s.music':'Müzik','s.on':'Açık','s.off':'Kapalı',
+  's.title':'AYARLAR','s.lang':'Dil','s.audio':'Ses','s.music':'Müzik','s.sfx':'Oyun Sesleri','s.on':'Açık','s.off':'Kapalı',
   'h.title':'NASIL<br><em>OYNANIR</em>',
   'h.intro':'Ada kirli mazotla dönüyor. Yeni enerji bakanı sensin: <b>güneşi ve rüzgârı</b> topla, halkı aydınlat ve mutlu et.',
   'h.1':'<b>Panelleri</b> kuma ve tepelere koy — gölge yok, güneş bol.',
@@ -570,7 +570,7 @@ de:{
   'm.survive':'Durchhalten.','m.target':'Zufrieden {0} % · Grün {1} %',
   'm.rowTarget':'Zufrieden {0} % · Grün {1} %',
   'm.begin':'Starten','m.keep':'Weiterleuchten',
-  's.title':'EINSTELLUNGEN','s.lang':'Sprache','s.music':'Musik','s.on':'Ein','s.off':'Aus',
+  's.title':'EINSTELLUNGEN','s.lang':'Sprache','s.audio':'Ton','s.music':'Musik','s.sfx':'Soundeffekte','s.on':'Ein','s.off':'Aus',
   'h.title':'SPIEL-<br><em>ANLEITUNG</em>',
   'h.intro':'Die Insel läuft mit schmutzigem Diesel. Als neuer Energieminister nutzt du <b>Sonne und Wind</b>, bringst Licht und machst die Menschen glücklich.',
   'h.1':'Baue <b>Solarmodule</b> auf Sand und Hügeln — kein Schatten, volle Sonne.',
@@ -1383,7 +1383,7 @@ function drawFx(dt){
 /* Everything is synthesised at runtime: no audio files, so the app stays
    offline and small. The graph is only built on the first user gesture,
    which is what iOS requires. */
-const SND={on:true,ready:false};
+const SND={on:true,sfxOn:true,ready:false};
 function mkNoise(type,freq,q,gain){
   const A=SND.ac, src=A.createBufferSource();
   src.buffer=SND.noise; src.loop=true;
@@ -1399,8 +1399,8 @@ function audioInit(){
     SND.ac=A;
     if(A.state==='suspended') A.resume();
     SND.master=A.createGain(); SND.master.gain.value=.9; SND.master.connect(A.destination);
-    SND.sfx=A.createGain(); SND.sfx.gain.value=.55; SND.sfx.connect(SND.master);
-    SND.amb=A.createGain(); SND.amb.gain.value=.9;  SND.amb.connect(SND.master);
+    SND.sfx=A.createGain(); SND.sfx.gain.value=SND.sfxOn?.55:0; SND.sfx.connect(SND.master);
+    SND.amb=A.createGain(); SND.amb.gain.value=SND.sfxOn?.9:0;  SND.amb.connect(SND.master);
     // one brown-noise buffer, reused for sea, wind and rain
     const len=A.sampleRate*3, buf=A.createBuffer(1,len,A.sampleRate), d=buf.getChannelData(0);
     let v=0;
@@ -1759,7 +1759,7 @@ function musScheduleBar(t){
 }
 /* one-shot effects */
 function beep(f,d,type='square'){
-  if(!SND.ready) return;
+  if(!SND.ready||!SND.sfxOn) return;
   try{
     const A=SND.ac, t=A.currentTime, o=A.createOscillator(), g=A.createGain(), fl=A.createBiquadFilter();
     o.type=type; o.frequency.setValueAtTime(f,t);
@@ -1772,7 +1772,7 @@ function beep(f,d,type='square'){
   }catch(e){}
 }
 function sfxPlace(){
-  if(!SND.ready) return;
+  if(!SND.ready||!SND.sfxOn) return;
   const A=SND.ac,t=A.currentTime;
   beep(220,.10,'sine');
   const n=A.createBufferSource(); n.buffer=SND.noise;
@@ -1781,7 +1781,7 @@ function sfxPlace(){
   g.gain.setValueAtTime(.20,t); g.gain.exponentialRampToValueAtTime(.0001,t+.16);
   n.connect(f);f.connect(g);g.connect(SND.sfx); n.start(t); n.stop(t+.2);
 }
-function sfxCoin(){ if(!SND.ready)return;
+function sfxCoin(){ if(!SND.ready||!SND.sfxOn)return;
   const t=SND.ac.currentTime; pluckSfx(t,587,.09); pluckSfx(t+.075,880,.13); }
 function pluckSfx(when,freq,dur){
   const A=SND.ac,o=A.createOscillator(),g=A.createGain();
@@ -1802,6 +1802,15 @@ function setMuted(m){
   if(SND.ready){ if(SND.on) musStart(); else musStop(); }
   const el=$('mute'); if(el) el.textContent=SND.on?'🎵':'🔇';
   try{ localStorage.setItem('soldecuba.muted', m?'1':'0'); }catch(e){}
+}
+function setSfxMuted(m){
+  SND.sfxOn=!m;
+  if(SND.ready){
+    const t=SND.ac.currentTime;
+    SND.sfx.gain.setTargetAtTime(SND.sfxOn?.55:0, t, .02);
+    SND.amb.gain.setTargetAtTime(SND.sfxOn?.9:0, t, .02);
+  }
+  try{ localStorage.setItem('soldecuba.sfxMuted', m?'1':'0'); }catch(e){}
 }
 
 /* ---------- drawing helpers ---------- */
@@ -2449,10 +2458,14 @@ function settingsMenu(back){
       <div class="langs">${lbtns}</div>
     </div>
     <div class="sgroup">
-      <span class="slabel">${t('s.music')}</span>
+      <span class="slabel">${t('s.audio')}</span>
       <button class="stoggle ${SND.on?'on':''}" id="sMus">
         <span>🎵 ${t('s.music')}</span>
         <em>${SND.on?t('s.on'):t('s.off')}</em>
+      </button>
+      <button class="stoggle ${SND.sfxOn?'on':''}" id="sSfx" style="margin-top:8px">
+        <span>${SND.sfxOn?'🔊':'🔈'} ${t('s.sfx')}</span>
+        <em>${SND.sfxOn?t('s.on'):t('s.off')}</em>
       </button>
     </div>
     <button class="go alt" id="sBack">${t('m.back')}</button>`);
@@ -2467,6 +2480,12 @@ function settingsMenu(back){
   $('sMus').onclick=()=>{
     setMuted(SND.on);
     beep(420,.04,'sine');
+    G.paused=wasPaused;
+    settingsMenu(back);
+  };
+  $('sSfx').onclick=()=>{
+    setSfxMuted(SND.sfxOn);
+    if(SND.sfxOn) beep(420,.04,'sine');
     G.paused=wasPaused;
     settingsMenu(back);
   };
@@ -2638,6 +2657,7 @@ addEventListener('resize',()=>{
 applyStaticTranslations();
 resize(); loadProgress(); newGame(); buildDock(); centerCam();
 try{ if(localStorage.getItem('soldecuba.muted')==='1'){ SND.on=false; $('mute').textContent='🔇'; } }catch(e){}
+try{ if(localStorage.getItem('soldecuba.sfxMuted')==='1'){ SND.sfxOn=false; } }catch(e){}
 mainMenu();
 requestAnimationFrame(loop);
 })();
